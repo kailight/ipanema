@@ -124,15 +124,15 @@ const features = [
   background-image url('/hero-dance-hall.jpg')
   background-size cover
   background-position center
-  // Лёгкое размытие: фон остаётся фотографией, но не спорит с текстом.
-  filter blur(3px) saturate(1.05) brightness(0.95)
-  transform scale(1.04)
+  // Лёгкое размытие: фон остаётся фотографией зала, но не спорит с текстом.
+  filter blur(2.5px) saturate(1.05) brightness(0.92)
+  transform scale(1.02)
 
 .hero-overlay
   position absolute
   inset 0
   // Виньетка в центре держит заголовок читаемым, а по краям фотография видна.
-  background radial-gradient(ellipse at 50% 45%, rgba(8, 8, 12, 0.58) 0%, rgba(8, 8, 12, 0.18) 52%, rgba(8, 8, 12, 0.04) 100%), linear-gradient(180deg, rgba(8, 8, 12, 0.28) 0%, rgba(8, 8, 12, 0.42) 58%, var(--color-surface-muted) 100%)
+  background radial-gradient(ellipse at 50% 45%, rgba(8, 8, 12, 0.5) 0%, rgba(8, 8, 12, 0.16) 52%, rgba(8, 8, 12, 0.04) 100%), linear-gradient(180deg, rgba(8, 8, 12, 0.26) 0%, rgba(8, 8, 12, 0.4) 58%, var(--color-surface-muted) 100%)
 
 .hero-content
   position relative
