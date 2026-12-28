@@ -7,7 +7,7 @@
 </script>
 
 <template lang="pug">
-.bar
+.bar.theme-scope
   .l
     slot(name="left")
   .center
@@ -18,7 +18,10 @@
 </template>
 
 <style lang="stylus" scoped>
+// Нижняя панель — часть навигации кабинета: остаётся тёмной даже под светлой
+// рабочей областью, поэтому сохраняет и собственную тёмную схему.
 .bar
+  color-scheme dark
   position fixed
   bottom 0
   left 6rem

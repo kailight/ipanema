@@ -52,6 +52,13 @@ const INDEXES: Array<[string, Record<string, 1 | -1>, Record<string, any>]> = [
 
   ['inboundEvents', { businessId: 1, source: 1, externalId: 1 }, { name: 'inbound_unique', unique: true }],
 
+  // Имитация внешней системы (ТЗ 3.5): `mockDeliveries` — принятые вебхуки.
+  // Уникальность `{businessId, eventId}` и есть механизм идемпотентности:
+  // повторная доставка того же события отсекается базой, а не кодом.
+  ['mockSystems', { businessId: 1, kind: 1 }, { name: 'business_kind' }],
+  ['mockDeliveries', { businessId: 1, eventId: 1 }, { name: 'delivery_unique', unique: true }],
+  ['mockDeliveries', { businessId: 1, receivedAt: -1 }, { name: 'business_recent' }],
+
   ['eventLog', { businessId: 1, at: -1 }, { name: 'business_recent' }],
 
   ['otpCodes', { phone: 1, purpose: 1 }, { name: 'phone_purpose' }],

@@ -84,7 +84,11 @@ const hover = (item: SidePanelItem) => emit('hover', item.id)
   min-width 9.5rem
   max-width 20rem
   overflow-y auto
-  background-color var(--background-color-alt-hl, #313c47)
+  // Панель подразделов выводится из того же тона, что и колонка меню, но на
+  // ступень светлее (`--background-color-alt-hl`). Запасное значение здесь
+  // раньше было синеватым и выбивалось из палитры кабинета — теперь панель
+  // берёт цвет только у темы.
+  background-color var(--background-color-alt-hl)
   color var(--color-text)
   border-radius 0 0.35rem 0.35rem 0
   box-shadow 0.4rem 0.5rem 1.1rem var(--color-shadow)
