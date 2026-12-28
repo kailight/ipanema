@@ -1,9 +1,9 @@
-<#
+﻿<#
   Единый контейнер Ipanema (nginx + приложение + MongoDB): сборка образа и запуск.
 
   Использование (из корня репозитория):
-    powershell -ExecutionPolicy Bypass -File docker/run.ps1              # собрать и запустить
-    powershell -ExecutionPolicy Bypass -File docker/run.ps1 -Port 8080   # если 80 занят на хосте
+    powershell -ExecutionPolicy Bypass -File docker/run.ps1              # собрать и запустить на http://localhost:3021
+    powershell -ExecutionPolicy Bypass -File docker/run.ps1 -Port 8080   # если 3021 занят на хосте
     powershell -ExecutionPolicy Bypass -File docker/run.ps1 -Mode prod   # прод-сборка внутри контейнера
     powershell -ExecutionPolicy Bypass -File docker/run.ps1 -Rebuild     # пересобрать образ
 
@@ -13,11 +13,17 @@
   Монтирования:
     <repo>                    -> /app                исходники с Windows (живая правка)
     том ipanema-node-modules  -> /app/node_modules   зависимости, установленные в Linux
+    том ipanema-nuxt          -> /app/.nuxt          сборочный кэш только контейнера
     том ipanema-mongo-data    -> /data/db            данные MongoDB (не в папке проекта)
+
+  `.nuxt` намеренно закрыт отдельным томом: без него контейнер и возможный хостовый
+  `pnpm dev` писали бы в один и тот же каталог через bind-mount репозитория и ломали
+  сборку друг другу. Том именованный, поэтому пересоздание контейнера не теряет
+  собранный сервер и стартует быстро.
 #>
 param(
   [string]$Name = 'ipanema',
-  [int]   $Port = 80,
+  [int]   $Port = 3021,
   [string]$Mode = 'dev',
   [switch]$Rebuild
 )
@@ -41,6 +47,7 @@ docker run -d `
   -e "WATCHPACK_POLLING=true" `
   -v "${root}:/app" `
   -v "ipanema-node-modules:/app/node_modules" `
+  -v "ipanema-nuxt:/app/.nuxt" `
   -v "ipanema-mongo-data:/data/db" `
   ipanema:local
 if ($LASTEXITCODE -ne 0) { throw 'Запуск контейнера не удался' }

@@ -12,6 +12,7 @@
 | MongoDB | процесс в том же контейнере, `127.0.0.1:27017` | приложению не нужна сеть между сервисами |
 | Данные Mongo | том `ipanema-mongo-data` → `/data/db` | база не лежит в папке проекта и переживает пересборку |
 | Зависимости | том `ipanema-node-modules` → `/app/node_modules` | на Windows бинари пакетов win32, в контейнере нужны linux |
+| Сборка Nuxt | том `ipanema-nuxt` → `/app/.nuxt` | контейнер не делит сборочный кэш с возможным `pnpm dev` на хосте |
 | Исходники | bind-mount папки репозитория → `/app` | живая правка файлов с Windows |
 
 Порт `80` контейнера публикуется на хост-порт (`-p 80:80`, при занятом 80 —
@@ -53,13 +54,18 @@ docker rm -f ipanema                                               # остан�
 
 ```bash
 docker build -t ipanema:local -f docker/Dockerfile .
-docker run -d --name ipanema -p 80:80 \
+docker run -d --name ipanema -p 3021:80 \
   -e MODE=dev -e CHOKIDAR_USEPOLLING=true \
   -v "$PWD:/app" \
   -v ipanema-node-modules:/app/node_modules \
+  -v ipanema-nuxt:/app/.nuxt \
   -v ipanema-mongo-data:/data/db \
   ipanema:local
 ```
+
+Публикуемый порт выбирается свободным: в примере `-p 3021:80`, то есть приложение
+открывается на `http://localhost:3021`. Внутри контейнера Nuxt всегда слушает свой
+`3021` за nginx.
 
 Контейнер поднимается в порядке **mongod → nginx → приложение** (`docker/entrypoint.sh`).
 Первый запуск дольше обычного: зависимости ставятся в том `ipanema-node-modules`.
@@ -88,6 +94,11 @@ Linux работает по опросу (`CHOKIDAR_USEPOLLING=true`), поэт�
 контейнере медленнее, чем нативно. nginx проксирует WebSocket-апгрейд, поэтому в
 контейнере работает и HMR.
 
+Контейнер и нативный `pnpm dev` **можно держать одновременно**: сборочный каталог
+`.nuxt` у контейнера свой (том `ipanema-nuxt`), поэтому процессы не перезаписывают
+сборку друг другу. Если нужен только контейнер, публикуйте его порт как `-Port 3021`
+и работайте на `http://localhost:3021`.
+
 ## TODO: TLS и боевой домен (ещё не сделано)
 
 > nginx уже внутри контейнера и раздаёт HTTP на порт 80. Пока не сделано:
@@ -111,6 +122,14 @@ Linux работает по опросу (`CHOKIDAR_USEPOLLING=true`), поэт�
 
 Помимо поддомена бизнес можно выбрать заголовком `x-ipn-business` или параметром
 `?business=<slug>` — этим пользуются страницы витрины и мок внешней системы.
+
+## nginx: увеличенные буферы заголовков
+
+Клиентские cookie eve-core (persisted-сторы) бывают крупными. При значениях nginx по
+умолчанию запрос с такой cookie получает `400 Request Header Or Cookie Too Large` ещё
+до приложения, поэтому в `docker/nginx.conf` подняты `client_header_buffer_size 32k` и
+`large_client_header_buffers 8 32k`. Там же включён `underscores_in_headers on` — иначе
+nginx отбрасывает заголовок выбора бизнеса `x-ipn-business` (в нём есть подчёркивание).
 
 ## Переменные окружения
 
