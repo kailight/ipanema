@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // Простой каркас для входа и онбординга: одна колонка по центру, без витринной
 // шапки. Тема — та же «закатная», что и в кабинете.
+//
+// Если страница передала слот `side` (например, подсказка с демо-телефонами на
+// странице входа), каркас становится двухколоночным: форма слева, подсказка справа.
 useHead({ title: 'Вход — Ipanema' })
 </script>
 
@@ -11,8 +14,11 @@ useHead({ title: 'Вход — Ipanema' })
     NuxtLink.brand(to="/")
       span.brand-dot
       span Ipanema
-    .auth-card
-      slot
+    .auth-cols(:class="{ 'with-side': Boolean($slots.side) }")
+      .auth-card
+        slot
+      aside.auth-side(v-if="$slots.side")
+        slot(name="side")
 </template>
 
 <style lang="stylus" scoped>
@@ -48,7 +54,28 @@ useHead({ title: 'Вход — Ipanema' })
     border-radius 50%
     background-color var(--color-main)
 
+.auth-cols
+  width 100%
+  display flex
+  flex-direction column
+  align-items center
+  gap 1.5rem
+
+.auth-cols.with-side
+  flex-direction row
+  align-items flex-start
+  justify-content center
+
 .auth-card
   width 100%
   max-width 26rem
+
+.auth-side
+  width 100%
+  max-width 18rem
+
+@media (max-width: 780px)
+  .auth-cols.with-side
+    flex-direction column
+    align-items center
 </style>
