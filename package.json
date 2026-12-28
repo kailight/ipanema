@@ -6,7 +6,11 @@
     "dev": "nuxt dev --dotenv .env.dev --port 3021",
     "build": "nuxt build --dotenv .env",
     "prod": "node --env-file=.env .output/server/index.mjs",
-    "preview": "nuxt preview"
+    "preview": "nuxt preview",
+    "seed": "node --env-file=.env.dev scripts/seed-ipanema.mjs",
+    "mock:amo": "node scripts/mock-amo.mjs",
+    "docker:build": "docker build -t ipanema:local -f docker/Dockerfile .",
+    "docker:run": "powershell -ExecutionPolicy Bypass -File docker/run.ps1"
   },
   "devDependencies": {
     "@iconify-json/mdi": "^1.2.3",

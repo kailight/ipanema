@@ -3,13 +3,10 @@ import { fail } from './errors'
 import {
   addMinutes,
   dayjs,
-  localDateKey,
   localDatesInRange,
   localToUtc,
-  localWeekday,
   minutesBetween,
-  minutesOfDay,
-  timeOfMinutes,
+  roundUpToStep,
   tzOf,
   workingWindow,
 } from './time'
@@ -204,11 +201,6 @@ export function freeWindows(params: {
   return windows
 }
 
-function roundUpToStep(iso: string, stepMinutes: number): string {
-  const stepMs = Math.max(5, stepMinutes) * 60000
-  return new Date(Math.ceil(dayjs(iso).valueOf() / stepMs) * stepMs).toISOString()
-}
-
 /** Подсказка для 409: ближайшие свободные окна нужной длительности. */
 export function alternativeSlots(params: {
   business: Business
@@ -239,5 +231,3 @@ export function alternativeSlots(params: {
       durationMinutes,
     }))
 }
-
-export { timeOfMinutes, minutesOfDay, localWeekday, localDateKey, minutesBetween }

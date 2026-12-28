@@ -28,7 +28,13 @@ const INDEXES: Array<[string, Record<string, 1 | -1>, Record<string, any>]> = [
   ['bookingSeries', { businessId: 1, status: 1 }, { name: 'business_status' }],
 
   ['businessClients', { businessId: 1, phone: 1 }, { name: 'business_phone' }],
-  ['businessClients', { businessId: 1, accountId: 1 }, { name: 'business_account', unique: true, sparse: true }],
+  // Частичный, а не sparse: `accountId` может отсутствовать, но не быть `null`
+  // (иначе несколько клиентов без аккаунта считались бы дублями одного ключа).
+  ['businessClients', { businessId: 1, accountId: 1 }, {
+    name: 'business_account',
+    unique: true,
+    partialFilterExpression: { accountId: { $type: 'string' } },
+  }],
 
   ['promocodes', { businessId: 1, code: 1 }, {
     name: 'business_code_unique',
@@ -57,7 +63,20 @@ export default defineNitroPlugin(async () => {
     await connect()
 
     for (const [collection, spec, options] of INDEXES) {
-      await db.collection(collection).createIndex(spec, options)
+      try {
+        await db.collection(collection).createIndex(spec, options)
+      } catch (error: any) {
+        // Индекс с тем же именем, но другими опциями (например, добавился
+        // `partialFilterExpression`): пересоздаём. Это перестройка индекса, данные
+        // не затрагиваются; без этого старый индекс тихо остаётся в базе.
+        if (error?.code === 85 || error?.code === 86) {
+          await db.collection(collection).dropIndex(options.name)
+          await db.collection(collection).createIndex(spec, options)
+          console.info(`ipanema-core: индекс ${collection}.${options.name} пересоздан с новыми опциями`)
+          continue
+        }
+        throw error
+      }
     }
 
     console.info(`ipanema-core: индексы домена готовы (${INDEXES.length})`)

@@ -1,0 +1,8 @@
+# Контекст сборки образа: исходники приходят bind-mount'ом, в образ ехать не должны.
+node_modules
+.nuxt
+.output
+.git
+.gitignore
+*.log
+docker/*.ps1

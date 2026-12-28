@@ -1,4 +1,5 @@
-export type { ID } from './ID'
+export type { default as ID } from './ID'
+export type { default as AppSource } from './AppSource'
 export type { default as Business } from './Business'
 export type { default as Location } from './Location'
 export type { default as Hall } from './Hall'
@@ -19,6 +20,12 @@ export type { BookingStatus, PaymentStatus, BookingSource } from './BookingStatu
 export type { WebhookEventType } from './WebhookEventType'
 export type * from './DTO'
 
+// Рантайм-константы домена: их импортируют и сервер, и клиент, поэтому они
+// отдаются из того же барреля, что и типы (не только как `type`).
+export { ALLOWED_STATUS_TRANSITIONS, TERMINAL_STATUSES } from './BookingStatus'
+export { WEBHOOK_EVENT_TYPES } from './WebhookEventType'
+
 export type { BookingHistoryEntry, PriceSegment } from './Price'
 export type { BusinessContacts, BookingSettings, BusinessOnboarding } from './Business'
+export type { AppSourceSite } from './AppSource'
 export type { SeriesConflict } from './BookingSeries'
