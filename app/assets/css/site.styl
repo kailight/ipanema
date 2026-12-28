@@ -1,0 +1,47 @@
+/* Global baseline for the Ipanema site. Colours, type sizes and spacing come
+   from eve-ui tokens; this file only resets the canvas. */
+
+*,
+*::before,
+*::after
+  box-sizing border-box
+
+html
+  -webkit-text-size-adjust 100%
+  scroll-behavior smooth
+
+body
+  margin 0
+  min-height 100vh
+  background-color var(--color-surface-muted)
+  color var(--color-text)
+  font-family var(--font-family-main)
+  text-rendering optimizeLegibility
+  -webkit-font-smoothing antialiased
+
+img,
+svg
+  display block
+  max-width 100%
+
+a
+  color inherit
+
+h1,
+h2,
+h3,
+p
+  margin 0
+
+:focus-visible
+  outline 2px solid var(--color-main)
+  outline-offset 2px
+
+@media (prefers-reduced-motion: reduce)
+  html
+    scroll-behavior auto
+  *,
+  *::before,
+  *::after
+    animation-duration 0.01ms !important
+    transition-duration 0.01ms !important

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Ipanema">
+  <rect width="64" height="64" rx="14" fill="#1f6f8b"/>
+  <path d="M18 46V18h5v28z" fill="#fff"/>
+  <path d="M31 46V18h6.5c8 0 12.5 4.6 12.5 12.4S45.5 46 37.5 46zm5-4.6h1.5c4.6 0 7.5-2.6 7.5-7.9s-2.9-8-7.5-8H36z" fill="#fff"/>
+</svg>

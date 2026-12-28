@@ -1,0 +1,78 @@
+/* Copy this file into the app's app/assets/css/base.css and change only the
+   values needed for a new theme. calculated.css derives everything else. */
+:root {
+  /* Dark is the layer default. An app opts into the light sheet with the
+     standard `color-scheme: light` property on its layout root; calculated.css
+     derives every surface from that, so no token has to be overridden. */
+  color-scheme: dark;
+
+  /* Accent source colour. Blue is the layer default so the design system is
+     unbranded; each app overrides H/S/L with its own accent. */
+  --color-main-h: 226;
+  --color-main-s: 51%;
+  --color-main-l: 52%;
+
+  /* Second colour source. The accent is the main hue rotated around the wheel;
+     saturation and lightness stay locked to the main values, so the pair always
+     shares weight and only the hue differs. The H/S/L themselves are derived in
+     calculated.css (so `.theme-scope` can recompute them) — this shift is the
+     only extra raw input.
+     `0` (the default) makes the accent identical to the main colour, so a theme
+     that never sets it renders exactly as before. Opt in with a rotation: +30
+     analogous, +60 / -60 neighbouring, +120 triadic, +150 split-complementary,
+     +180 complementary. Negative values are allowed; HSL wraps.
+     Roles: `--color-main` is the brand/ink colour, `--color-accent` the 10%
+     colour (primary CTAs, checked states, marks), `--color-secondary-surface`
+     the 30% band and `--color-surface` the 60% background. */
+  --color-accent-shift: 0;
+
+  /* Accent hues reuse the main saturation and lightness. */
+  --color-task-new-h: 320;
+  --color-task-assigned-h: 210;
+  --color-task-busy-h: 275;
+  --color-heart-h: 330;
+
+  /* Text-ink contrast, 0 (soft) to 100 (strong). 50 is the default ink;
+     `calculated.css` maps the value onto --color-text and --color-text-muted.
+     The site exposes it as a navbar slider. */
+  --theme-contrast: 50;
+
+  /* Base text size. design-system.styl applies it to <html>, so every rem in
+     an app scales with it, and calculated.css derives control padding, radius
+     and icons from the same value: text and controls always scale together.
+     Fluid on purpose: 13px on phones, 18px at 1900 and wider. Below 600 and
+     above 1900 it stays flat. A theme can still pin one value. */
+  --font-size-base: clamp(13px, 0.385vw + 10.69px, 18px);
+
+  /* Multiplier for paddings and gaps across controls and panels. */
+  --space-scale: 1;
+
+  /* Raw status colors. --color-success is derived in calculated.css from the
+     accent's saturation and lightness, so it never outshines the theme. */
+  --color-warning: #d7b45a;
+  --color-danger: #ff6b6b;
+  --color-danger-hl: #ff8a8a;
+
+  /* Text and icons drawn on a filled surface (main, accent, success, warning,
+     danger). Every fill gets its own ink instead of one hardcoded white. */
+  --color-on-main: #fff;
+  --color-on-accent: #fff;
+  --color-on-success: #fff;
+  --color-on-warning: #fff;
+  --color-on-danger: #fff;
+
+  /* Shared shadow ink, raw so a site can tint its shadows with its palette. */
+  --color-shadow: rgba(0, 0, 0, 0.16);
+
+  /* Raw layout palette. calculated.css maps these to semantic tokens. */
+  --color-control-accent: hsl(var(--color-main-h), var(--color-main-s), var(--color-main-l));
+  --color-control-accent-hover: hsl(var(--color-main-h), var(--color-main-s), clamp(10%, calc(var(--color-main-l) + 8%), 90%));
+  --color-control-text-accent: hsl(var(--color-main-h), var(--color-main-s), var(--color-main-l));
+
+  /* Fonts and the per-component scale prop are raw inputs too. */
+  --font-family-main: 'IBM Plex Sans', 'Montserrat', 'Apple sans', 'Arial', sans-serif;
+  --font-family-mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+
+  --control-scale: 1;
+  --control-border-width-base: 1px;
+}

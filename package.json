@@ -1,0 +1,36 @@
+{
+  "name": "ipanema",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --dotenv .env.dev --port 3021",
+    "build": "nuxt build --dotenv .env",
+    "prod": "node --env-file=.env .output/server/index.mjs",
+    "preview": "nuxt preview"
+  },
+  "devDependencies": {
+    "@iconify-json/mdi": "^1.2.3",
+    "@nuxt/icon": "2.2.2",
+    "@vue/language-plugin-pug": "^3.3.1",
+    "nuxt": "^4.4.6",
+    "pug": "^3.0.4",
+    "stylus": "^0.64.0",
+    "typescript": "5.9.3",
+    "vue": "^3.5.34",
+    "vue-router": "^5.0.7"
+  },
+  "dependencies": {
+    "@pinia/nuxt": "^0.11.3",
+    "@vueuse/core": "^14.3.0",
+    "@vueuse/nuxt": "^14.3.0",
+    "dayjs": "1.11.20",
+    "mongodb": "6.1.0",
+    "nuxt-viewport": "^2.4.0",
+    "pinia": "^3.0.4",
+    "pinia-plugin-persistedstate": "^4.7.1",
+    "quill": "^2.0.3",
+    "sortablejs": "^1.15.7",
+    "vue-quilly": "^1.3.0"
+  },
+  "packageManager": "pnpm@8.14.1+sha1.d039b38e0b20ad012ed548e44267b8d4c88b447a"
+}

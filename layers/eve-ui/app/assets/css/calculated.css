@@ -1,0 +1,318 @@
+/* Derived tokens. Change raw values in base.css, never here in an app.
+   The selectors repeat on body and #layout so a layout can override base.css
+   values and still get its own derived colors. `.theme-scope` does the same for
+   a nested region, so previews and embedded panels can carry their own theme.
+
+   Light vs dark is a layer property, not an app token: every surface below is
+   a `light-dark()` pair, and the standard `color-scheme` property selects one.
+   An app opts into the light sheet with `color-scheme: light` on its layout
+   root; it never paints surfaces by hand. */
+:root,
+body,
+#layout,
+.theme-scope {
+  --color-main: hsl(var(--color-main-h), var(--color-main-s), var(--color-main-l));
+  /* Hover and active are lightness steps, so they are computed in OKLCH: a fixed
+     HSL percentage is a much bigger jump on yellow than on blue, while ±0.05 in
+     OKLCH is the same perceived step on every hue. Falls back to the HSL steps
+     where relative colours do not parse. */
+  --color-main-hover: hsl(var(--color-main-h), var(--color-main-s), clamp(10%, calc(var(--color-main-l) + 8%), 90%));
+  --color-main-active: hsl(var(--color-main-h), var(--color-main-s), clamp(8%, calc(var(--color-main-l) - 8%), 90%));
+  /* Tints of the accent. Saturation scales with the accent (not a flat
+     subtraction), so a low-saturation accent keeps its hue in dark panels.
+     Light and dark sheets need different tints, so both are derived here. */
+  --color-main-soft: light-dark(
+    hsl(var(--color-main-h), clamp(30%, calc(var(--color-main-s) * 0.8), 70%), 92%),
+    hsl(var(--color-main-h), clamp(14%, calc(var(--color-main-s) * 0.62), 46%), clamp(8%, calc(var(--color-main-l) - 40%), 18%))
+  );
+  /* One step lighter than --color-main-soft, same hue and saturation. Panels
+     attached to a soft strip (the dashboard rail's hover panel) use it so they
+     separate from the strip without introducing a second tint. The dark step is
+     five points lighter than before (16% -> 21% at the default accent). */
+  --color-main-soft-raised: light-dark(
+    hsl(var(--color-main-h), clamp(30%, calc(var(--color-main-s) * 0.8), 70%), 96%),
+    hsl(var(--color-main-h), clamp(14%, calc(var(--color-main-s) * 0.62), 46%), clamp(10%, calc(var(--color-main-l) - 31%), 28%))
+  );
+  --color-main-border: light-dark(
+    hsl(var(--color-main-h), clamp(28%, calc(var(--color-main-s) * 0.7), 60%), 84%),
+    hsl(var(--color-main-h), clamp(18%, calc(var(--color-main-s) * 0.7), 55%), clamp(18%, calc(var(--color-main-l) - 28%), 34%))
+  );
+  --color-main-focus: hsla(var(--color-main-h), var(--color-main-s), var(--color-main-l), 0.22);
+  --color-main-haze: hsla(var(--color-main-h), var(--color-main-s), var(--color-main-l), 0.08);
+
+  /* Accent source, rotated from the main hue by `--color-accent-shift`
+     (declared in base.css). Saturation and lightness are locked to the main
+     values, so the accent changes hue only. With the default shift of 0 the
+     accent is identical to the main colour.
+
+     Declared here, not in base.css, because custom properties substitute var()
+     on the element that declares them: a `:root`-level
+     `calc(var(--color-main-h) + ...)` would keep the root hue inside a
+     `.theme-scope`. */
+  --color-accent-h: calc(var(--color-main-h) + var(--color-accent-shift));
+  --color-accent-s: var(--color-main-s);
+  --color-accent-l: var(--color-main-l);
+
+  /* Accent ramp. Mirrors the main ramp so a component can switch from one
+     colour to the other without changing its behaviour. */
+  --color-accent: hsl(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l));
+  --color-accent-hover: hsl(var(--color-accent-h), var(--color-accent-s), clamp(10%, calc(var(--color-accent-l) + 8%), 90%));
+  --color-accent-active: hsl(var(--color-accent-h), var(--color-accent-s), clamp(8%, calc(var(--color-accent-l) - 8%), 90%));
+  --color-accent-focus: hsla(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l), 0.22);
+  --color-accent-haze: hsla(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l), 0.08);
+  /* Border drawn in the accent hue: the accent counterpart of
+     --color-main-border, for blocks whose edge should read as the second
+     colour (the 30% band). Same low chroma and lightness so it stays an edge,
+     not a fill. */
+  --color-accent-border: light-dark(
+    hsl(var(--color-accent-h), clamp(28%, calc(var(--color-accent-s) * 0.7), 60%), 84%),
+    hsl(var(--color-accent-h), clamp(18%, calc(var(--color-accent-s) * 0.7), 55%), clamp(18%, calc(var(--color-accent-l) - 28%), 34%))
+  );
+  /* Accent as text (small labels, values, pills), not as a fill. Fills carry
+     --color-accent with --color-on-accent on top, which always works; accent
+     ink on a light sheet sits right at the AA edge (the light lab theme read
+     4.0:1), so small accent text gets its own lightness clamp, re-derived in
+     OKLCH further down. Same idea as --color-link, a little tighter because
+     this is used at label size. */
+  --color-accent-text: light-dark(
+    hsl(var(--color-accent-h), var(--color-accent-s), clamp(10%, calc(var(--color-accent-l) - 8%), 34%)),
+    hsl(var(--color-accent-h), var(--color-accent-s), clamp(58%, var(--color-accent-l), 92%))
+  );
+
+  /* Main as text (headings, eyebrows, labels, numbers), not as a fill. Fills
+     keep --color-main with --color-on-main on top, so buttons, chips, borders
+     and glows do not move when the visitor changes text contrast. The ink
+     tracks --theme-contrast around the scheme's --color-main-l: softer below
+     50, deeper above it, and exactly --color-main at the default 50, so any
+     theme that never sets the slider renders unchanged. Status tokens
+     (--color-task-*, --color-success) keep the raw --color-main-l on purpose:
+     they are fills and signals, not body ink. */
+  --color-main-text: light-dark(
+    hsl(var(--color-main-h), var(--color-main-s), clamp(8%, calc(var(--color-main-l) - (var(--theme-contrast) - 50) * 0.20%), 52%)),
+    hsl(var(--color-main-h), var(--color-main-s), clamp(30%, calc(var(--color-main-l) + (var(--theme-contrast) - 50) * 0.28%), 92%))
+  );
+  --color-main-text-hover: light-dark(
+    hsl(var(--color-main-h), var(--color-main-s), clamp(8%, calc(var(--color-main-l) - (var(--theme-contrast) - 50) * 0.20% + 6%), 58%)),
+    hsl(var(--color-main-h), var(--color-main-s), clamp(30%, calc(var(--color-main-l) + (var(--theme-contrast) - 50) * 0.28% + 6%), 96%))
+  );
+
+  /* Type scale. --font-size-base is the only text-size input; every component
+     picks a step instead of hardcoding rem, so site text and control text
+     always scale together. Named --type-* (not --font-size-*) so an app can
+     keep its own responsive --font-size-* scale without shadowing ours. */
+  --type-xs: calc(var(--font-size-base) * 0.75);
+  --type-sm: calc(var(--font-size-base) * 0.8);
+  --type-md: var(--font-size-base);
+  --type-lg: calc(var(--font-size-base) * 1.25);
+  --type-xl: calc(var(--font-size-base) * 1.5);
+  --type-2xl: calc(var(--font-size-base) * 2);
+  --type-3xl: calc(var(--font-size-base) * 3);
+
+  /* Success keeps its own green hue but borrows the accent's saturation and
+     lightness, so it sits in the same tonal range instead of glowing. */
+  --color-success: hsl(150, var(--color-main-s), var(--color-main-l));
+  --color-success-hl: hsl(150, var(--color-main-s), clamp(10%, calc(var(--color-main-l) + 10%), 90%));
+
+  --color-task-new: hsl(var(--color-task-new-h), var(--color-main-s), var(--color-main-l));
+  --color-task-assigned: hsl(var(--color-task-assigned-h), var(--color-main-s), var(--color-main-l));
+  --color-task-busy: hsl(var(--color-task-busy-h), var(--color-main-s), var(--color-main-l));
+  --color-heart: hsl(var(--color-heart-h), 90%, 68%);
+
+  --color-author-background: var(--color-main-border);
+  --color-card-background: light-dark(#ffffff, hsl(var(--color-main-h), 12%, 13%));
+  --color-surface: light-dark(hsl(var(--color-main-h), 16%, 97%), hsl(var(--color-main-h), 16%, 7%));
+  --color-surface-muted: light-dark(hsl(var(--color-main-h), 14%, 93%), hsl(var(--color-main-h), 14%, 10%));
+
+  /* The 30% band: the second colour as a large, solid area. Mixing the accent
+     into the sheet's own surface keeps the polarity (dark sheets stay dark,
+     light sheets stay light) while the hue comes from the accent. Pair it with
+     `--color-surface` for the 60% and `--color-accent` for the 10%. The plain
+     surface is a fallback for browsers without color-mix(). */
+  --color-secondary-surface: var(--color-surface);
+  --color-secondary-surface: light-dark(
+    color-mix(in oklab, hsl(var(--color-main-h), 16%, 97%) 68%, var(--color-accent) 32%),
+    color-mix(in oklab, hsl(var(--color-main-h), 16%, 7%) 68%, var(--color-accent) 32%)
+  );
+  /* Text ink contrast. `--theme-contrast` runs 0 (soft) to 100 (strong); 50 is
+     the site's default ink, so an app that never sets it looks unchanged. The
+     public site exposes it as a navbar slider. Both inks move with the slider:
+     right darkens the light sheet's text (and brightens the dark sheet's),
+     left softens it. Defaults keep the body ink at 4.6:1 light / 8.7:1 dark;
+     the soft end is an explicit low-contrast preference, and the strong end
+     stays well above AAA. Surfaces, borders and the band never move. */
+  --color-text: light-dark(
+    hsl(var(--color-main-h), 12%, clamp(8%, calc(40% - var(--theme-contrast) * 0.48%), 40%)),
+    hsl(var(--color-main-h), 12%, clamp(68%, calc(68% + var(--theme-contrast) * 0.48%), 98%))
+  );
+  --color-text-muted: light-dark(
+    hsl(var(--color-main-h), 10%, calc(48% - var(--theme-contrast) * 0.12%)),
+    hsl(var(--color-main-h), 10%, calc(61% + var(--theme-contrast) * 0.14%))
+  );
+
+  /* Ink for content on the 30% band. The band mixes the accent into the sheet,
+     so the muted ink and link tuned for --color-surface lose contrast there
+     (they are picked against the sheet). --color-on-secondary is the band's own
+     ink: a black/white flip on the band's lightness, the same trick as
+     --color-on-main, so it follows the band wherever the palette moves. The
+     muted and link inks are the sheet tokens pulled toward that ink, which is
+     what keeps them above AA on any band. The values below are the plain
+     fallbacks; relative colours replace them in the @supports block. */
+  --color-on-secondary: var(--color-text);
+  --color-on-secondary-muted: var(--color-text-muted);
+  --color-on-secondary-link: var(--color-link);
+
+  --color-soft: hsl(var(--color-main-h), 8%, 64%);
+  --color-hl: var(--color-main);
+  --color-hl-soft: var(--color-main-hover);
+  --color-background: var(--color-surface);
+  --color-disabled: var(--control-disabled-background-color);
+  --color-label: var(--color-text-muted);
+  --color-page-background: var(--color-surface);
+
+  /* Dialog surface. Defaults follow the layout surface and text tokens; an app
+     can retheme its modals by overriding these on its layout root. */
+  --dialog-background: var(--color-surface);
+  --dialog-text: var(--color-text);
+  --dialog-title: var(--color-text);
+  --dialog-muted: var(--color-text-muted);
+  --dialog-accent: var(--color-hl);
+  --dialog-border: var(--color-hl-soft);
+  --dialog-divider: var(--color-main-border);
+  --dialog-overlay: rgba(0, 0, 0, 0.25);
+
+  --background-color-main: var(--color-surface);
+  --background-color-ternary: var(--color-main);
+  --background-color-control: var(--color-surface);
+  --background-color-control-hl: var(--color-control-accent);
+  --background-color-control-hl2: var(--color-control-accent-hover);
+  --background-color-control-hl3: var(--color-control-accent-hover);
+  --background-color-control-alt: var(--color-main);
+  --background-color-control-alt-hl: var(--color-main-hover);
+  --background-color-control-alt-hl2: var(--color-main);
+  --background-color-control-alt-hl3: var(--color-main-hover);
+  --color0: var(--color-text-muted);
+  --font-color-main: var(--color-text);
+  --font-color-hl: var(--color-main-text);
+  --font-color-control: var(--color-surface);
+
+  /* Links keep the main hue with their lightness clamped, so an extreme main
+     cannot produce an unreadable link. The HSL clamp below is the fallback for
+     browsers without relative colours; where `oklch(from …)` parses, the
+     `@supports` block re-derives this in OKLCH and the clamp holds for every
+     hue. Themes whose main sits inside normal range keep their link. */
+  --color-link-base: light-dark(
+    hsl(var(--color-main-h), var(--color-main-s), clamp(10%, calc(var(--color-main-l) - 8%), 36%)),
+    hsl(var(--color-main-h), var(--color-main-s), clamp(58%, var(--color-main-l), 92%))
+  );
+  --color-link: var(--color-link-base);
+  --order-page-background-color: var(--color-page-background);
+
+  /* Controls. A field sits one step above its page surface in both schemes:
+     near-white on the light sheet, a lifted dark tone on the dark one. Text,
+     placeholder and borders are light-dark pairs too, so the same control
+     markup stays readable when the sheet flips; disabled fields step back
+     towards the page instead of switching to a light palette. */
+  --control-background-color: light-dark(hsl(var(--color-main-h), 6%, 99%), hsl(var(--color-main-h), 10%, 14%));
+  --control-disabled-background-color: light-dark(hsl(var(--color-main-h), 6%, 93%), hsl(var(--color-main-h), 8%, 10%));
+  --control-text-color: var(--color-text);
+  --control-text-color-hl: var(--color-control-text-accent);
+  --control-border-color: light-dark(hsl(var(--color-main-h), 8%, 84%), var(--color-main-border));
+  --control-border-color-hl: var(--color-main);
+  --control-border-radius: var(--control-radius-base);
+  --control-label-color: light-dark(hsl(var(--color-main-h), 10%, 42%), hsl(var(--color-main-h), 10%, 68%));
+  --control-placeholder-color: light-dark(hsl(var(--color-main-h), 12%, 55%), hsl(var(--color-main-h), 10%, 58%));
+
+  /* Control sizing follows the base text size, so one value scales the whole
+     control without breaking proportions. There is no fixed field height: a
+     control is its text line box plus vertical padding plus its border, so the
+     height a control gets is `line-height + 2 * padding-y + 2 * border` at the
+     font size it actually renders at. Horizontal padding comes from
+     `--control-padding-x-base`, vertical from `--control-padding-y-base`, and
+     `--space-scale` widens the vertical padding at half the horizontal rate.
+     Declared in this block (not :root) so a `.theme-scope` or layout that
+     changes the font size recomputes them. */
+  --control-label-font-size-base: calc(var(--font-size-base) * 0.75);
+  --control-radius-base: calc(var(--font-size-base) * 0.35);
+  --control-icon-size-base: var(--font-size-base);
+  --control-padding-x-base: calc(var(--font-size-base) * 0.5);
+  --control-padding-y-base: calc(var(--font-size-base) * 0.3125);
+  --control-gap-base: calc(var(--font-size-base) * 0.1875);
+  --control-padding-right-base: calc(var(--font-size-base) * 1.8);
+}
+
+/* Ink drawn on a filled surface (buttons, badges, toast icons, alt strips). White
+   on a dark fill and dark ink on a light one, so a mint or sand theme stays
+   readable. The 0.56 threshold is where white and dark ink meet at roughly 4.5:1
+   on a neutral fill; a higher one handed white ink to mid-tones and dropped to
+   3.7:1. Only applied where relative colours parse; everywhere else the raw
+   `--color-on-*` from base.css stays in effect. */
+@supports (color: oklch(from red 0.5 0 0)) {
+  :root,
+  body,
+  #layout,
+  .theme-scope {
+    --color-on-main: oklch(from var(--color-main) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
+    --color-on-accent: oklch(from var(--color-accent) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
+    --color-on-success: oklch(from var(--color-success) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
+    --color-on-warning: oklch(from var(--color-warning) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
+    --color-on-danger: oklch(from var(--color-danger) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
+    --color-on-secondary: oklch(from var(--color-secondary-surface) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
+    --color-on-secondary-muted: color-mix(in oklab, var(--color-text-muted) 62%, var(--color-on-secondary) 38%);
+    --color-on-secondary-link: color-mix(in oklab, var(--color-link) 58%, var(--color-on-secondary) 42%);
+
+    /* Perceptual lightness steps. ±0.05 in OKLCH is the same visual step on
+       every hue; the ±8% HSL fallback above measured 1.22:1 on blue and 1.30:1
+       on orange for the same hover. */
+    --color-main-hover: oklch(from var(--color-main) clamp(0.30, calc(l + 0.05), 0.96) c h);
+    --color-main-active: oklch(from var(--color-main) clamp(0.20, calc(l - 0.05), 0.92) c h);
+    --color-main-text-hover: oklch(from var(--color-main-text) clamp(0.30, calc(l + 0.05), 0.96) c h);
+    --color-accent-hover: oklch(from var(--color-accent) clamp(0.30, calc(l + 0.05), 0.96) c h);
+    --color-accent-active: oklch(from var(--color-accent) clamp(0.20, calc(l - 0.05), 0.92) c h);
+
+    /* Ink clamps in OKLCH rather than HSL lightness. On the light sheet 0.48 is
+       the ceiling (worst real hue 5.3:1 on a white card); on the dark sheet 0.72
+       is the floor, which is what a very saturated blue at L 0.45 needs to clear
+       AA after gamut mapping (0.64 gave 3.5:1). In HSL the same clamps spanned
+       2.4:1 to 11.8:1 on the light sheet and 2.7:1 to 14.6:1 on the dark one.
+       A main already inside the range keeps its own lightness, so themes that
+       read well today do not move. */
+    --color-link-base: light-dark(
+      oklch(from var(--color-main) clamp(0.28, calc(l - 0.04), 0.48) c h),
+      oklch(from var(--color-main) clamp(0.72, l, 0.95) c h)
+    );
+    --color-accent-text: light-dark(
+      oklch(from var(--color-accent) clamp(0.28, calc(l - 0.04), 0.48) c h),
+      oklch(from var(--color-accent) clamp(0.72, l, 0.95) c h)
+    );
+  }
+}
+
+.control-scale {
+  --control-font-size: calc(var(--font-size-base) * 0.8 * var(--control-scale));
+  --control-label-font-size: calc(var(--control-label-font-size-base) * var(--control-scale));
+  --control-padding-x: calc(var(--control-padding-x-base) * var(--control-scale) * var(--space-scale));
+  --control-padding-right: calc(var(--control-padding-right-base) * var(--control-scale) * var(--space-scale));
+  /* Vertical air grows at half the horizontal rate: the slider adds 4px per
+     side horizontally at x2, so 2px per side vertically. Compared with
+     `--control-padding-x-base`, the 0.5 factor keeps the default field 28px
+     tall instead of letting the slider double its height. */
+  --control-padding-y: calc(
+    var(--control-padding-y-base) * var(--control-scale)
+    + var(--control-padding-x-base) * var(--control-scale) * 0.5 * (var(--space-scale) - 1)
+  );
+  --control-radius: calc(var(--control-radius-base) * var(--control-scale));
+  --control-gap: calc(var(--control-gap-base) * var(--control-scale) * var(--space-scale));
+  /* The line box of the control's own text, then the field height derived from
+     it. Nothing pins a field to a fixed height; controls in a row stay equal
+     because they all resolve this same formula at the same font size. */
+  --control-line-height: calc(var(--control-font-size) * 1.25);
+  --control-height: calc(
+    var(--control-line-height) + var(--control-padding-y) * 2 + var(--control-border-width-base) * 2
+  );
+  --control-icon-size: calc(var(--control-icon-size-base) * var(--control-scale));
+  --control-arrow-size: calc(var(--control-icon-size-base) * var(--control-scale));
+  --control-button-padding-x: calc(0.9rem * var(--control-scale) * var(--space-scale));
+  --control-switch-width: calc(var(--control-height) * 1.55);
+  --control-switch-height: calc(var(--control-height) * 0.72);
+  --control-switch-knob: calc(var(--control-height) * 0.56);
+}

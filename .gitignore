@@ -1,0 +1,19 @@
+# dependencies
+node_modules
+
+# Nuxt build output
+.nuxt
+.output
+.data
+dist
+
+# logs
+*.log
+
+# local env overrides
+.env.local
+
+# editor / OS
+.DS_Store
+.idea
+.vscode

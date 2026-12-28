@@ -1,0 +1,112 @@
+// Keep the old font file in the repo, but do not load it by default.
+// @font-face {
+//   font-family: 'Montserrat';
+//   src: url(/fonts/Montserrat.ttf) format('truetype');
+// }
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url(/fonts/IBMPlexSans-Regular.ttf) format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url(/fonts/IBMPlexSans-Medium.ttf) format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url(/fonts/IBMPlexSans-SemiBold.ttf) format('truetype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url(/fonts/IBMPlexSans-Bold.ttf) format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url(/fonts/IBMPlexMono-Regular.ttf) format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url(/fonts/IBMPlexMono-Medium.ttf) format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url(/fonts/IBMPlexMono-SemiBold.ttf) format('truetype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url(/fonts/IBMPlexMono-Bold.ttf) format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Open Sans';
+  src: url(/fonts/OpenSans.ttf) format('truetype');
+}
+
+html {
+  padding: 0;
+  margin: 0;
+  // The base text size is the root size, so site text written in rem and
+  // eve-ui controls (which derive their sizes from the same token) scale as
+  // one. Change --font-size-base in the app theme, not this rule.
+  font-size: var(--font-size-base);
+}
+
+body {
+  padding: 0;
+  margin: 0;
+  overflow-x: hidden;
+  // font-family: 'Montserrat', 'Apple sans', 'Arial', 'Open Sans', sans-serif;
+  font-family: var(--font-family-main);
+  background-color var(--color-surface)
+  color var(--color-text)
+  // min-width 100vw
+  width 100%
+  overflow-x hidden
+}
+
+// body resolves --color-text with the root values. #layout repeats the derived
+// token so a layout can override the raw lightness and still get readable text.
+#layout {
+  color: var(--color-text)
+}
+
+* {
+  box-sizing: border-box;
+}
+
+a {
+  color var(--color-link)
+  text-decoration underline
+  text-underline-offset 0.3em
+}
