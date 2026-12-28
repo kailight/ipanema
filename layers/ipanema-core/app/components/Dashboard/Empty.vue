@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Пустое состояние списка: иконка, пояснение и необязательное действие в слоте.
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   icon?: string
   title: string
   text?: string
