@@ -3,7 +3,7 @@ import { db } from '../../../../eve-core/server/utils/mongo/!connect'
 import { nowIso, sid } from '../../utils/ids'
 
 /**
- * Состояние имитации amoCRM для страницы `/amo-emu` (ТЗ 3.5).
+ * Состояние имитации amoCRM для страницы `/dashboard/amo-emu` (ТЗ 3.5).
  *
  * Приёмник вебхуков живёт внутри приложения, поэтому «внешняя сторона» — это
  * документ `mockSystems` с адресом приёмника, токеном доступа и секретом

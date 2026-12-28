@@ -19,7 +19,9 @@
 type NavItem = {
   id: string
   label: string
-  icon: string
+  icon?: string
+  /** Текстовая метка вместо иконки для пункта без подходящей иконки. */
+  badge?: string
   /** Часть пути после /dashboard/; пустая строка — обзор кабинета. */
   route: string
   /** Рисуется внутри панели «Ещё», а не на колонке. */
@@ -46,6 +48,9 @@ const items: NavItem[] = [
   { id: 'series', label: 'Серии броней', icon: 'mdi:repeat', route: 'series', behindMore: true },
   { id: 'analytics', label: 'Аналитика', icon: 'mdi:chart-line', route: 'analytics', behindMore: true },
   { id: 'integrations', label: 'Интеграции', icon: 'mdi:api', route: 'integrations', behindMore: true },
+  // Имитация внешней системы (ТЗ 3.5). Подходящей иконки нет, поэтому пункт
+  // помечен текстом «AMO» вместо иконки.
+  { id: 'amo-emu', label: 'Имитация amoCRM', badge: 'AMO', route: 'amo-emu', behindMore: true },
 ]
 
 const mainItems = computed(() => items.filter((item) => !item.behindMore))
@@ -122,6 +127,7 @@ const morePanelItems = computed(() => moreItems.value.map((item) => ({
   id: item.id,
   label: item.label,
   icon: item.icon,
+  badge: item.badge,
   active: item.route === subroute.value,
 })))
 

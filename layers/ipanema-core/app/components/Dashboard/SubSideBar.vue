@@ -22,6 +22,8 @@ type SidePanelItem = {
   id: string
   label: string
   icon?: string
+  /** Текстовая метка вместо иконки: у пункта нет подходящей иконки. */
+  badge?: string
   active?: boolean
 }
 
@@ -63,6 +65,7 @@ const hover = (item: SidePanelItem) => emit('hover', item.id)
     @click="select(item)"
   )
     Icon.sub-icon(v-if="item.icon" :name="item.icon")
+    span.sub-badge(v-else-if="item.badge") {{ item.badge }}
     span.sub-label {{ item.label }}
 </template>
 
@@ -127,6 +130,23 @@ const hover = (item: SidePanelItem) => emit('hover', item.id)
 .sub-icon
   flex 0 0 auto
   font-size 1.4rem
+
+// Пункт без подходящей иконки помечается коротким текстом (например «AMO»).
+// Метка занимает то же место, что иконка, поэтому строки панели не сбиваются.
+.sub-badge
+  flex 0 0 auto
+  display inline-flex
+  align-items center
+  justify-content center
+  min-width 2.2rem
+  padding 0.1rem 0.35rem
+  border-radius 0.35rem
+  background-color var(--color-main-soft)
+  color var(--color-text)
+  font-size 0.7rem
+  font-weight 700
+  letter-spacing 0.06em
+  line-height 1.4
 
 .sub-label
   overflow hidden
