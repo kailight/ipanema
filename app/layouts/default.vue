@@ -1,31 +1,38 @@
 <script setup lang="ts">
-// Public shell. Only the eve-ui theme inputs are set here; every surface and
-// ink is derived in the layer.
+// Публичный каркас: тема посетителя ставится на <html>, чтобы фон страницы и
+// всплывающие элементы следовали одной палитре; шапка, контент и подвал — в
+// обычном потоке.
+const { scheme, hue, saturation, contrast } = useSiteTheme()
+
+const themeStyle = computed(() => [
+  `color-scheme:${scheme.value}`,
+  `--color-main-h:${hue.value}`,
+  // Светлой «шаль» нужен более тёмный основной цвет: eve-ui красит им заголовки,
+  // ссылки и акценты, а 52% на белом не даёт контраста. 26% держит любой оттенок
+  // выше AA. Тёмная схема оставляет исходные 52%.
+  `--color-main-s:${saturation.value}%`,
+  `--color-main-l:${scheme.value === 'light' ? '26%' : '52%'}`,
+  `--theme-contrast:${contrast.value}`,
+].join(';'))
+
 useHead({
-  htmlAttrs: {
-    style: 'color-scheme: light;',
-  },
+  htmlAttrs: { style: themeStyle },
 })
 </script>
 
 <template lang="pug">
 #layout.default
+  Navbar
+  Toaster
   main.main
     slot
-  Toaster
+  Footer
 </template>
 
 <style lang="stylus" scoped>
 #layout.default
-  color-scheme light
-  /* Placeholder accent; the real palette is a product decision. */
-  --color-main-h 205
-  --color-main-s 60%
-  --color-main-l 38%
-  --color-accent-shift 0
-  --theme-contrast 58
-  --font-size-base 17px
-  --space-scale 1
+  // Высота шапки из этого слоя; её читают фиксированный Navbar и отступ контента.
+  --navbar-height 4rem
 
   display flex
   flex-direction column
