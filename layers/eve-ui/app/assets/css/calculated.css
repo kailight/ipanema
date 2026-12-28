@@ -245,21 +245,23 @@ body,
 
 /* Ink drawn on a filled surface (buttons, badges, toast icons, alt strips). White
    on a dark fill and dark ink on a light one, so a mint or sand theme stays
-   readable. The 0.56 threshold is where white and dark ink meet at roughly 4.5:1
-   on a neutral fill; a higher one handed white ink to mid-tones and dropped to
-   3.7:1. Only applied where relative colours parse; everywhere else the raw
-   `--color-on-*` from base.css stays in effect. */
+   readable. The flip sits at 0.74: brand fills (the accent and the danger red)
+   land below it and take white ink, while the genuinely light status colours
+   (success green, warning) stay above it and keep dark ink. The earlier 0.56 put
+   the flip under those brand fills and gave them dark ink, which read as
+   dark-on-dark on the buttons. Only applied where relative colours parse;
+   everywhere else the raw `--color-on-*` from base.css stays in effect. */
 @supports (color: oklch(from red 0.5 0 0)) {
   :root,
   body,
   #layout,
   .theme-scope {
-    --color-on-main: oklch(from var(--color-main) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
-    --color-on-accent: oklch(from var(--color-accent) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
-    --color-on-success: oklch(from var(--color-success) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
-    --color-on-warning: oklch(from var(--color-warning) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
-    --color-on-danger: oklch(from var(--color-danger) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
-    --color-on-secondary: oklch(from var(--color-secondary-surface) clamp(0.04, (0.56 - l) * 1000, 1) 0 0);
+    --color-on-main: oklch(from var(--color-main) clamp(0.04, (0.74 - l) * 1000, 1) 0 0);
+    --color-on-accent: oklch(from var(--color-accent) clamp(0.04, (0.74 - l) * 1000, 1) 0 0);
+    --color-on-success: oklch(from var(--color-success) clamp(0.04, (0.74 - l) * 1000, 1) 0 0);
+    --color-on-warning: oklch(from var(--color-warning) clamp(0.04, (0.74 - l) * 1000, 1) 0 0);
+    --color-on-danger: oklch(from var(--color-danger) clamp(0.04, (0.74 - l) * 1000, 1) 0 0);
+    --color-on-secondary: oklch(from var(--color-secondary-surface) clamp(0.04, (0.74 - l) * 1000, 1) 0 0);
     --color-on-secondary-muted: color-mix(in oklab, var(--color-text-muted) 62%, var(--color-on-secondary) 38%);
     --color-on-secondary-link: color-mix(in oklab, var(--color-link) 58%, var(--color-on-secondary) 42%);
 
