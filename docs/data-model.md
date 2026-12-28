@@ -8,7 +8,7 @@
 
 | Коллекция | Назначение |
 | --- | --- |
-| `accounts` | Аккаунты платформы: сотрудники и клиенты. `phone` — идентификатор входа, `role`, `businessId` у сотрудников |
+| `accounts` | Аккаунты платформы: сотрудники и клиенты. `phone` — идентификатор входа, `role` (`user`/`manager`/`admin`/`developer`). Принадлежность к бизнесу — не здесь, а в `businesses` (`ownerAccountId`, `staffAccountIds`) |
 | `sessions` | Серверные сессии (`securityLevel: 9`): `token` (уникальный), `expires_at` (TTL-индекс) |
 | `configs` | Конфигурация развёртывания (`Source: 'IPN'`): название платформы, контакты, языки по умолчанию |
 | `languages`, `pages`, `sections` | Публичный контент платформы (`Source: 'IPN'`) |
@@ -22,19 +22,25 @@
 ```js
 {
   _id, slug,                 // slug — уникальный, из него собирается поддомен
-  name, status: 'active',    // черновик до завершения онбординга
+  name, status: 'active',    // 'draft' до завершения онбординга, 'suspended' — выключен
   ownerAccountId,
+  staffAccountIds: [],
   timezone: 'Europe/Moscow',
   currency: 'RUB',
   contacts: { phone, email, address },
-  bookingSettings: { minDurationMinutes, maxDurationMinutes, slotStepMinutes, bufferMinutes },
+  bookingSettings: {
+    minDurationMinutes, maxDurationMinutes, slotStepMinutes, bufferMinutes,
+    autoConfirm,             // клиентская бронь сразу confirmed, без ручного подтверждения
+    cancelBeforeHours,       // за сколько часов до начала клиент ещё может отменить сам
+  },
   defaultPricePerHour,       // цена для минут, не покрытых тарифами
   onboarding: { completedAt, steps: [...] },
   createdAt, updatedAt
 }
 ```
 
-Индексы: `{ slug: 1 } unique`, `{ ownerAccountId: 1 }`.
+Индекс: `{ slug: 1 } unique`. Принадлежность сотрудников — `ownerAccountId` и
+`staffAccountIds` (в `accounts` бизнеса нет).
 
 ### locations — локация (необязательна, ТЗ 3.6)
 
@@ -45,10 +51,11 @@
 ```js
 {
   _id, businessId, locationId,
-  name, capacity, description, color,    // color — для календаря
-  status: 'active',
+  name, capacity, areaM2, description, color,    // color — для календаря
+  status: 'active' | 'archived',
   workingHours: [ { weekday: 0..6, from: '08:00', to: '22:00' } ],
-  slotStepMinutes: 30,                   // шаг сетки в календаре
+  slotStepMinutes: 30,                   // шаг сетки в календаре (может быть null — берётся из бизнеса)
+  onlineBooking: true,                   // доступен ли зал для онлайн-брони
   createdAt, updatedAt
 }
 ```
@@ -96,7 +103,10 @@
 
 - `{ businessId: 1, hallId: 1, startsAt: 1, endsAt: 1 }` — календарь и проверка пересечений;
 - `{ businessId: 1, clientId: 1, startsAt: -1 }` — «мои брони» клиента;
-- `{ businessId: 1, status: 1, startsAt: 1 }` — отчёты и фоновые задачи.
+- `{ businessId: 1, status: 1, startsAt: 1 }` — отчёты и фоновые задачи;
+- `{ businessId: 1, idempotencyKey: 1 } unique` — идемпотентность внешнего API **в рамках
+  бизнеса** (ключ задаёт клиент, поэтому одинаковые ключи разных арендаторов не мешают);
+- `{ businessId: 1, seriesId: 1 }` — брони регулярной серии.
 
 ### bookingSlots — резерв сетки (защита от пересечений)
 
@@ -104,7 +114,7 @@
 { _id, businessId, hallId, slotStart, bookingId }
 ```
 
-Индекс: `{ hallId: 1, slotStart: 1 } unique`. Одна бронь занимает диапазон слотов по
+Индекс: `{ businessId: 1, hallId: 1, slotStart: 1 } unique`. Одна бронь занимает диапазон слотов по
 `slotStepMinutes`; вставка пачки слотов одним `insertMany({ ordered: true })` делает
 проверку пересечений атомарной на уровне БД: конфликт откатывает всю бронь целиком. При
 отмене брони её слоты удаляются — это и есть «автоматическое освобождение времени» из
@@ -147,11 +157,11 @@ maxDiscount, validFrom, validUntil, maxUses, usedCount, status }`
 ```
 
 Индексы: `{ status: 1, nextAttemptAt: 1 }` (выборка воркером),
-`{ idempotencyKey: 1 } unique` (защита от дублей на стороне платформы).
+`{ businessId: 1, idempotencyKey: 1 } unique` (защита от дублей в рамках бизнеса).
 
 ### inboundEvents — входящие события
 
-`{ _id, businessId, source: 'amo', externalId, type, payload, status: 'processed' | 'rejected' |
+`{ _id, businessId, source: 'api', externalId, type, payload, status: 'processed' | 'rejected' |
 'failed', result, receivedAt, processedAt }`
 · индекс `{ businessId: 1, source: 1, externalId: 1 } unique` — повторный вебхук с тем же
 `externalId` не выполняется второй раз, а возвращает сохранённый результат.
@@ -160,6 +170,23 @@ maxDiscount, validFrom, validUntil, maxUses, usedCount, status }`
 
 Облегчённая витрина для страницы «Интеграции»: `{ businessId, direction: 'out' | 'in', type,
 status, bookingId, message, at }` · индекс `{ businessId: 1, at: -1 }`.
+
+### apiTokens — токены внешнего доступа (ТЗ 3.5)
+
+`{ _id, businessId, name, prefix, tokenHash, status: 'active' | 'revoked', createdAt, lastUsedAt }`.
+Токен (`ipn_...`) показывается один раз при создании, в базе лежит только `tokenHash`.
+Индексы: `{ tokenHash: 1 } unique`, `{ businessId: 1, status: 1 }`. Токен работает только у
+бизнеса со статусом `active`.
+
+### mockSystems / mockDeliveries — имитация внешней системы (ТЗ 3.5)
+
+- `mockSystems` — настройки имитации на бизнес: `{ businessId, kind: 'amocrm', baseUrl,
+  receiveUrl, token, secret, subscriptionId, createdAt }` · индекс
+  `{ businessId: 1, kind: 1 }`.
+- `mockDeliveries` — принятые «внешней системой» вебхуки: `{ businessId, eventId, type, body,
+  valid, duplicates, bookingId, receivedAt }` · индексы `{ businessId: 1, eventId: 1 } unique`
+  и `{ businessId: 1, receivedAt: -1 }`. Уникальность `{ businessId, eventId }` — механизм
+  идемпотентности приёмника: повторная доставка отсекается без новой записи.
 
 ### contentPages / contentSections — контент публичной страницы (ТЗ 3.6.1)
 

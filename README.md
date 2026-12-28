@@ -37,7 +37,7 @@ localhost, а сам TLS (сертификат, `https://`, редирект с 
 | [`docs/api.md`](docs/api.md) | REST API и webhooks: контракты, идемпотентность, повторные доставки |
 | [`docs/business-logic.md`](docs/business-logic.md) | Бизнес-правила: бронирования, пересечения, тарифы и расчёт стоимости |
 | [`docs/bukza-migration.md`](docs/bukza-migration.md) | Переход с Bukza без остановки процессов, сроки и ресурсы |
-| [`docs/deployment.md`](docs/deployment.md) | Docker, nginx, pm2, MongoDB, поддомены клиентов |
+| [`docs/deployment.md`](docs/deployment.md) | Docker, nginx, MongoDB, поддомены клиентов |
 | [`docs/ai-usage.md`](docs/ai-usage.md) | Какие ИИ-инструменты использовались и как |
 | [`docs/time-log.md`](docs/time-log.md) | Фактическое время работы по этапам |
 
@@ -49,7 +49,7 @@ localhost, а сам TLS (сертификат, `https://`, редирект с 
 
 | Слой | Решение |
 | --- | --- |
-| Рантайм | Node.js LTS, pnpm, pm2 |
+| Рантайм | Node.js LTS, pnpm (в боевом контуре — pm2 cluster) |
 | Фронтенд | Nuxt 4 (SSR) + Vue 3, шаблоны Pug, стили Stylus |
 | Состояние | Pinia (persisted), собственные сторы слоя `eve-core` |
 | Бэкенд | Nitro (server/api), MongoDB 6 через официальный драйвер |
@@ -65,15 +65,23 @@ localhost, а сам TLS (сертификат, `https://`, редирект с 
 ## Быстрый старт (для проверяющего)
 
 Самый простой путь — **один контейнер** (внутри nginx + приложение + MongoDB, наружу
-только порт nginx). Ничего, кроме Docker, ставить не нужно:
+только порт nginx). Ничего, кроме Docker, ставить не нужно.
+
+Windows (PowerShell):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File docker/run.ps1   # → http://localhost:3021
 ```
 
+Linux и macOS (bash):
+
+```bash
+bash docker/run.sh                                        # → http://localhost:3021
+```
+
 Первый запуск собирает образ и **сам наполняет базу демо-данными**; если порт 3021
-занят — `-Port 8080`. Подробности — в блоке «Docker (один контейнер)» и
-[`docs/deployment.md`](docs/deployment.md).
+занят — `-Port 8080` в Windows или `-p 8080` в Linux. Подробности — в блоке
+«Docker (один контейнер)» и [`docs/deployment.md`](docs/deployment.md).
 
 Альтернатива для быстрого цикла разработки — запуск нативно:
 
@@ -145,9 +153,10 @@ pnpm dev           # http://localhost:3021
 | Клиент | `+79990000009` |
 
 Тот же список есть прямо на экране входа: справа от формы выводятся владелец, сотрудник
-и пять клиентов с наибольшим числом броней — по одному в строке, телефонами из базы.
-Клик по строке подставляет номер в форму (для владельца и сотрудника ещё отмечается
-«Я сотрудник зала»), так что демо-доступ не нужно копировать руками.
+и клиенты с наибольшим числом броней — по одному в строке. Телефоны берутся из базы
+(`GET /api/public/demo-logins`), а сама подсказка показывается вне прода при заданном
+`OTP_FIXED_CODE`. Клик по строке подставляет номер в форму (для владельца и сотрудника ещё
+отмечается «Я сотрудник зала»), так что демо-доступ не нужно копировать руками.
 
 `pnpm seed` в конце печатает ещё токен API и секрет вебхука демо-бизнеса — ими
 проверяются интеграции (`docs/api.md`).
@@ -168,21 +177,35 @@ pnpm dev           # http://localhost:3021
 
 ### Docker (один контейнер)
 
+Windows (PowerShell):
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File docker/run.ps1             # собрать и запустить на :3021
-docker exec ipanema pnpm seed        # опционально: пересеять демо-данные вручную
+powershell -ExecutionPolicy Bypass -File docker/run.ps1 -Port 3021   # собрать и запустить на :3021
+powershell -ExecutionPolicy Bypass -File docker/run.ps1 -Mode prod   # прод-сборка внутри контейнера
+powershell -ExecutionPolicy Bypass -File docker/run.ps1 -Rebuild     # пересобрать образ
+docker exec ipanema pnpm seed                                        # опционально: пересеять демо-данные вручную
+```
+
+Linux и macOS (bash) — тот же скрипт-близнец `docker/run.sh`:
+
+```bash
+bash docker/run.sh                 # собрать и запустить на :3021
+bash docker/run.sh -p 8080         # если 3021 занят
+bash docker/run.sh -m prod         # прод-сборка внутри контейнера
+bash docker/run.sh -r              # пересобрать образ
+docker exec ipanema pnpm seed      # опционально: пересеять демо-данные вручную
 ```
 
 **Первый запуск наполняет базу сам.** Пока том Mongo пуст, контейнер сам зовёт
-`pnpm seed` — сотруднику не нужны отдельные шаги, достаточно `docker/run.ps1` и
-открыть адрес ниже. На перезапусках демо-данные уже на месте, и seed не
-запускается (иначе он затирал бы изменения). Принудительный пересев — команда
-`docker exec ipanema pnpm seed`; совсем отключить автосев можно переменной
+`pnpm seed` — сотруднику не нужны отдельные шаги, достаточно `docker/run.ps1` (Windows)
+или `docker/run.sh` (Linux) и открыть адрес ниже. На перезапусках демо-данные уже на
+месте, и seed не запускается (иначе он затирал бы изменения). Принудительный пересев —
+команда `docker exec ipanema pnpm seed`; совсем отключить автосев можно переменной
 `SEED_ON_START=false`.
 
 Открывается `http://localhost:3021` (и `http://example.localhost:3021`). Если порт
-3021 занят — `docker/run.ps1 -Port 8080`. Подробности и порядок запуска — в
-[`docs/deployment.md`](docs/deployment.md).
+3021 занят — `docker/run.ps1 -Port 8080` в Windows или `docker/run.sh -p 8080` в Linux.
+Подробности и порядок запуска — в [`docs/deployment.md`](docs/deployment.md).
 
 **Почему один контейнер.** Это сделано намеренно — чтобы проверяющему не пришлось
 поднимать несколько сервисов и тратить на это ресурсы машины: один `docker run` даёт

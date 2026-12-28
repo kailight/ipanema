@@ -12,69 +12,133 @@
 | Сессия (cookie `IPN-session`) | админка и клиентский кабинет | обычный вход по телефону |
 | API-токен бизнеса (`Authorization: Bearer ipn_...`) | внешние системы | создаётся в админке, права — в рамках одного `businessId` |
 
-Вход по телефону:
+Вход по телефону (паролей нет):
 
 ```
-POST /api/auth/otp/request   { phone }                → { ok: true, expiresIn: 300 }
-POST /api/auth/otp/verify    { phone, code }          → { account, token } (cookie)
-POST /api/auth/signOut                                → { ok: true }
+POST /api/auth/request-code  { phone, purpose: 'client' | 'staff' } → { ok, phone, purpose, devCode }
+POST /api/auth/verify        { phone, code, purpose, name? }        → { account, business } (cookie)
+GET  /api/session/current    → { account, business, role }           (кто вошёл и есть ли бизнес)
 ```
 
-В рамках тестового задания код всегда `0000` и не отправляется по SMS: отправка вынесена в
-утилиту `sendCode`, которую в продакшене подключают к провайдеру. Коды хешируются, живут
-5 минут, ограничено число попыток и запросов (rate limit).
+В рамках тестового задания код входа задаётся переменной `OTP_FIXED_CODE` (в `.env`/`.env.dev`
+это `0000`) и не отправляется по SMS: отправка вынесена в утилиту `sendCode`, которую в
+продакшене подключают к провайдеру. Вне прода `request-code` возвращает `devCode`, чтобы
+интерфейс подсказал код; без переменной (боевое развёртывание) код случайный и наружу не
+отдаётся. Коды хешируются, живут 10 минут, ограничено число попыток и запросов (rate limit).
 
-## Регистрация бизнеса (ТЗ 3.1)
+## Регистрация и настройки бизнеса (ТЗ 3.1)
 
 ```
-POST /api/business/signUp     { phone, code, name, slug }   → { business, account }
-POST /api/business/onboarding { locationName, workingHours, currencies... }
-GET  /api/business/current                                   → { business, onboarding }
+POST /api/business/onboarding { name, slug?, timezone?, currency?, phone?, email?, address?, hallName?, pricePerHour? } → { business, created }
+GET  /api/business/current                                                                                             → { account, business, role, counts }
+POST /api/business/update     { name?, slug?, timezone?, currency?, defaultPricePerHour?, contacts?, bookingSettings? } → { business, saved }
 ```
 
 `slug` проверяется на уникальность и зарезервированные имена (`www`, `api`, `admin`).
+Онбординг идемпотентен: повторный вызов возвращает уже созданный бизнес (`created: false`).
 
-## Залы и расписание
+## Залы, локации, тарифы
 
 ```
-GET    /api/business/halls
-POST   /api/business/halls                { name, locationId, workingHours, ... }
-PATCH  /api/business/halls/:id
-DELETE /api/business/halls/:id            (soft-delete, активные брони не затрагиваются)
-GET    /api/business/tariffs
-POST   /api/business/tariffs
-PATCH  /api/business/tariffs/:id
-DELETE /api/business/tariffs/:id
+GET  /api/halls/list
+POST /api/halls/save       { id?, name, workingHours, locationId?, capacity?, areaM2?, color?, slotStepMinutes?, onlineBooking? }
+POST /api/halls/delete     { id }
+GET  /api/locations/list
+POST /api/locations/save   { id?, name, address? }
+POST /api/locations/delete { id }
+GET  /api/tariffs/list
+POST /api/tariffs/save     { id?, name, hallId?, daysOfWeek, timeFrom, timeTo, pricePerHour, minDurationMinutes?, priority? }
+POST /api/tariffs/delete   { id }
 ```
+
+`save` создаёт запись без `id` и правит существующую по `id`. Удаление зала снимает его
+тарифы, слоты сетки и регулярные серии; прошлые брони остаются в истории.
 
 ## Календарь и брони (админ)
 
 ```
-GET  /api/calendar?from&to&hallIds   → слоты по всем залам, флаг занятости, цена
-POST /api/bookings                   { hallId, startsAt, durationMinutes, clientId? }
-PATCH /api/bookings/:id              { startsAt?, durationMinutes?, status?, paymentStatus? }
-POST /api/bookings/:id/cancel        { reason? }
-GET  /api/bookings/:id               → бронь с историей
-POST /api/bookings/series            { hallId, weekdays, timeFrom, durationMinutes, dateUntil }
-GET  /api/analytics/summary?from&to  → выручка, загрузка, средний чек, отмены
+GET  /api/bookings/calendar?from&to&hallId&includeCancelled   → сетка «залы × дни»
+GET  /api/bookings/list?from&to&hallId&clientId&status&paymentStatus&q&limit&offset
+POST /api/bookings/create   { hallId, startsAt, endsAt, clientName?, clientPhone?, comment?, promoCode?, status?, paymentStatus? }
+POST /api/bookings/move     { id, startsAt, endsAt }
+POST /api/bookings/status   { id, status, comment? }
+POST /api/bookings/payment  { id, paymentStatus, paidAmount? }
+GET  /api/analytics/summary?from&to   → выручка, загрузка, средний чек, отмены
 ```
 
-Создание брони возвращает `409` с полем `alternatives` (ближайшие свободные окна), если
-интервал занят.
+`from`/`to` — локальные даты бизнеса `YYYY-MM-DD`; фильтр берёт брони, **пересекающиеся** с
+периодом, в таймзоне бизнеса (так же считает календарь). `startsAt`/`endsAt` — в UTC. Занятый
+интервал возвращает `409 HALL_BUSY` с `data.details.alternatives` — ближайшими свободными
+окнами.
+
+## Регулярные брони и промокоды
+
+```
+GET  /api/series/list
+POST /api/series/create  { hallId, weekdays: [0..6], timeFrom, durationMinutes, dateFrom, dateUntil? | untilCount?, clientName?, clientPhone?, comment? }
+POST /api/series/cancel  { id }
+GET  /api/promos/list
+POST /api/promos/save    { id?, code, kind: 'percent' | 'fixed', value, ... }
+POST /api/promos/delete  { id }
+POST /api/promos/validate { code, hallId, startsAt, endsAt }  → { valid, base, discount, total } | { valid: false, reason }
+```
+
+Серия разворачивается в конкретные брони; даты, которые не удалось занять, возвращаются в
+`conflicts` и не отменяют остальные.
+
+## Клиенты
+
+```
+GET  /api/clients/list?q&tag&limit   → карточки с числом броней и выручкой
+POST /api/clients/save               { id?, phone, name, note, tags }   (без id — создание, с id — правка)
+```
+
+## Редактор контента бизнеса (ТЗ 3.6.1)
+
+```
+GET  /api/content/pages/list
+POST /api/content/pages/save    { _id?, slug?, title, enabled?, weight? }
+POST /api/content/pages/delete  { id }
+GET  /api/content/sections/list?pageId
+POST /api/content/sections/save    { _id?, pageId?, type?, content?, enabled?, weight? }
+POST /api/content/sections/reorder { pageId, ids: [..] }
+POST /api/content/sections/delete  { id }
+```
+
+Страницы и блоки хранятся в `contentPages` / `contentSections` и отбираются по `businessId`.
+Страница `home` — публичная страница брони: её слаг не меняется и её нельзя удалить. Типы
+блоков: `hero`, `about`, `contacts`, `gallery`, `faq`; содержимое чистится по реестру
+`shared/data/contentSections.ts`.
 
 ## Публичная часть (ТЗ 3.4)
 
 ```
 GET  /b/:slug                    → страница бизнеса (SSR)
-GET  /api/public/halls           → залы, рабочие часы
-GET  /api/public/availability?hallId&date   → свободные окна и цена за окно
-POST /api/public/bookings        { hallId, startsAt, durationMinutes, name, phone, promoCode? }
+GET  /api/public/business        → бизнес, активные залы, локации
+GET  /api/public/content         → секции публичной страницы бизнеса
+GET  /api/public/availability?hallId&date&durationMinutes   → свободные окна и цена за окно
+POST /api/public/price           { hallId, startsAt, endsAt, promoCode? } → цена с промокодом (без 422)
+POST /api/public/book            { hallId, startsAt, endsAt, clientName, clientPhone, comment?, promoCode?, idempotencyKey? }
+GET  /api/public/demo-logins     → демо-доступы для подсказки на входе (вне прода)
 GET  /api/client/bookings        → брони клиента (все бизнесы или один)
-POST /api/client/cancel          { id }        → самостоятельная отмена по сроку из настроек
+POST /api/client/cancel          { id }   → самостоятельная отмена по сроку из настроек
 ```
 
 Публичная доступность отдаёт только занятость и цены — без имён и телефонов других
-клиентов.
+клиентов. `POST /api/public/book` без входа определяет клиента по телефону (карточка
+заводится автоматически), со входом — привязывает бронь к аккаунту; занятое время даёт
+`409` с `alternatives`.
+
+## Публичный API по токену (ТЗ 3.5)
+
+```
+GET  /api/v1/availability?date&hallId&durationMinutes   → свободные окна
+GET  /api/v1/bookings?from&to&hallId&status&externalId&limit&offset
+POST /api/v1/bookings  { idempotencyKey, hallId, startsAt, endsAt, clientName, clientPhone, comment?, promoCode?, externalId? }
+```
+
+`idempotencyKey` обязателен и уникален **в рамках бизнеса**: повтор с тем же ключом вернёт
+ту же бронь (`replay: true`), а ключи разных арендаторов не мешают друг другу.
 
 ### Кабинет клиента: `?business` вместо «двух» endpoint'ов
 
@@ -88,6 +152,19 @@ POST /api/client/cancel          { id }        → самостоятельна�
 поэтому ему не нужно заводить отдельный вход под каждую студию. Можно использовать **любой
 из режимов или оба** — это решение развёртывания: только поддомены → однобизнесовый
 кабинет, есть общий домен → показываем сразу все брони.
+
+## Интеграции в кабинете (ТЗ 3.5)
+
+```
+GET  /api/integrations/tokens
+POST /api/integrations/token-create      { name }                 → { token, prefix, name }  (токен виден один раз)
+POST /api/integrations/token-revoke      { id }
+GET  /api/integrations/subscriptions
+POST /api/integrations/subscription-save { id?, url, events, status?, secret? }  → { subscription, secret }  (секрет виден один раз)
+POST /api/integrations/subscription-delete { id }
+POST /api/integrations/subscription-test { id }                   → тестовая доставка
+GET  /api/integrations/events?limit       → { outbound, inbound, log }
+```
 
 ## Исходящие вебхуки (ТЗ 3.5)
 
