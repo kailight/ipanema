@@ -48,6 +48,25 @@ if [ ! -d node_modules/.pnpm ]; then
   pnpm install --frozen-lockfile
 fi
 
+# --- демо-данные при первом старте ---
+# Пока база пуста (свежий том Mongo), наполняем её демо-бизнесом, залами и
+# бронями — сотруднику не нужно вручную звать `pnpm seed`. На следующих
+# перезапусках данные уже на месте, и seed не запускается: иначе он затирал бы
+# всё, что сотрудник успел изменить. Отключается переменной SEED_ON_START=false.
+if [ "${SEED_ON_START:-true}" = "true" ]; then
+  if DB_HOST=127.0.0.1 DB_PORT="${DB_PORT:-27017}" \
+      node --env-file=.env.dev scripts/ensure-demo-data.mjs; then
+    log "демо-данные на месте — seed не требуется"
+  else
+    log "пустая база — создаю демо-данные (pnpm seed)"
+    if DB_HOST=127.0.0.1 DB_PORT="${DB_PORT:-27017}" pnpm seed; then
+      log "демо-данные готовы"
+    else
+      log "seed не удался — поднимаю приложение без демо-данных"
+    fi
+  fi
+fi
+
 # --- приложение ---
 # Порт приложения наружу не публикуется: его закрывает nginx.
 MODE="${MODE:-dev}"

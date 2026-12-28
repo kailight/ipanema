@@ -50,5 +50,6 @@ Write-Host ''
 Write-Host "Контейнер '$Name' запущен:  $url"
 Write-Host "Поддомен клиента:            $url с Host: <slug>.localhost"
 Write-Host "Логи:                        docker logs -f $Name"
-Write-Host "Демо-данные:                 docker exec $Name pnpm seed"
+Write-Host "Демо-данные:                 создаются автоматически при первом запуске"
+Write-Host "Пересеять данные:            docker exec $Name pnpm seed"
 Write-Host "Остановить:                  docker rm -f $Name"
