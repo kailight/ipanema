@@ -5,7 +5,10 @@
 // Справа от формы — подсказка с демо-телефонами (по одному пользователю в строке):
 // по клику телефон подставляется в поле. Список клиентов — самые активные, по числу
 // броней в сиде (`scripts/seed-ipanema.mjs`); кодовый шаг у всех один и тот же.
-definePageMeta({ layout: 'auth' })
+// Раскладку подключаем вручную через <NuxtLayout name="auth">: страница должна
+// передать ей именованный слот `side`, а Nuxt не прокидывает именованные слоты
+// страницы в раскладку — при `layout: 'auth'` подсказка молча не рендерилась.
+definePageMeta({ layout: false })
 
 const route = useRoute()
 const { requestCode, verify } = useAuth()
@@ -92,53 +95,54 @@ const submitCode = async () => {
 </script>
 
 <template lang="pug">
-Card(type="alpha").login
-  template(v-if="step === 'phone'")
-    h1.title Вход в кабинет
-    p.lead Введите телефон — пришлём код подтверждения. Пароль не нужен.
-    EInput(
-      v-model="phone"
-      type="tel"
-      label="Телефон"
-      placeholder="+7 999 000-00-01"
-      @keydown.enter="requestPhoneCode"
-    )
-    label.staff-row
-      Checkbox(v-model="asStaff")
-      span Я сотрудник зала
-    EButton.cta(type="primary" :disabled="busy" @click="requestPhoneCode") Получить код
-    p.hint.dim Демо-код всегда 0000 — отдельно вводить не нужно.
+NuxtLayout(name="auth")
+  template(#side)
+    .side-card
+      h2.side-title Демо-доступ
+      p.side-lead Код подтверждения всегда <b>0000</b>. Нажмите на строку — телефон подставится в форму.
+      ul.side-list
+        li(v-for="item in demoLogins" :key="item.phone")
+          button.side-phone(type="button" :title="item.name" @click="pickPhone(item.phone, item.staff)")
+            span.ph-label {{ item.label }}
+            span.ph-num {{ prettyPhone(item.phone) }}
 
-  template(v-else)
-    h1.title Введите код
-    p.lead Код отправлен на {{ phone }}.
-    p.code-hint(v-if="devCode") Демо-код: {{ devCode }}
-    EInput(
-      v-model="code"
-      type="tel"
-      label="Код из сообщения"
-      placeholder="0000"
-      @keydown.enter="submitCode"
-    )
-    EInput(
-      v-if="asStaff"
-      v-model="name"
-      label="Имя сотрудника"
-      placeholder="Как к вам обращаться"
-    )
-    .actions
-      EButton(type="cancel" :disabled="busy" @click="step = 'phone'") Назад
-      EButton(type="primary" :disabled="busy" @click="submitCode") Войти
+  Card(type="alpha").login
+    template(v-if="step === 'phone'")
+      h1.title Вход в кабинет
+      p.lead Введите телефон — пришлём код подтверждения. Пароль не нужен.
+      EInput(
+        v-model="phone"
+        type="tel"
+        label="Телефон"
+        placeholder="+7 999 000-00-01"
+        @keydown.enter="requestPhoneCode"
+      )
+      label.staff-row
+        Checkbox(v-model="asStaff")
+        span Я сотрудник зала
+      EButton.cta(type="primary" :disabled="busy" @click="requestPhoneCode") Получить код
+      p.hint.dim Демо-код всегда 0000 — отдельно вводить не нужно.
 
-template(#side)
-  .side-card
-    h2.side-title Демо-доступ
-    p.side-lead Код подтверждения всегда <b>0000</b>. Нажмите на строку — телефон подставится в форму.
-    ul.side-list
-      li(v-for="item in demoLogins" :key="item.phone")
-        button.side-phone(type="button" :title="item.name" @click="pickPhone(item.phone, item.staff)")
-          span.ph-label {{ item.label }}
-          span.ph-num {{ prettyPhone(item.phone) }}
+    template(v-else)
+      h1.title Введите код
+      p.lead Код отправлен на {{ phone }}.
+      p.code-hint(v-if="devCode") Демо-код: {{ devCode }}
+      EInput(
+        v-model="code"
+        type="tel"
+        label="Код из сообщения"
+        placeholder="0000"
+        @keydown.enter="submitCode"
+      )
+      EInput(
+        v-if="asStaff"
+        v-model="name"
+        label="Имя сотрудника"
+        placeholder="Как к вам обращаться"
+      )
+      .actions
+        EButton(type="cancel" :disabled="busy" @click="step = 'phone'") Назад
+        EButton(type="primary" :disabled="busy" @click="submitCode") Войти
 </template>
 
 <style lang="stylus" scoped>
