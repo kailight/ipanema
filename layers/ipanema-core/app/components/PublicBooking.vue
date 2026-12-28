@@ -37,6 +37,41 @@ const halls = computed<any[]>(() => card.value?.halls || [])
 const currency = computed(() => business.value?.currency || 'RUB')
 const tz = computed(() => business.value?.timezone || 'Europe/Moscow')
 
+// --- Контент страницы (ТЗ 3.6.1) --------------------------------------------
+// Блоки, собранные в кабинете («Simple ipanema editor»): обложка и контакты
+// дополняют шапку, остальные («О нас», галерея, FAQ) идут под формой брони.
+const { data: content } = await useAsyncData(
+  () => `ipn-public-content:${slug.value}`,
+  () => get<{ page: any, sections: any[] }>('public/content', businessQuery.value)
+    .catch(() => ({ page: null, sections: [] })),
+  { watch: [slug], default: () => ({ page: null, sections: [] }) },
+)
+
+const sections = computed<any[]>(() => content.value?.sections || [])
+const heroContent = computed<any>(() => sections.value.find(s => s.type === 'hero')?.content || null)
+const contactsContent = computed<any>(() => sections.value.find(s => s.type === 'contacts')?.content || null)
+const pageBlocks = computed<any[]>(() => sections.value.filter(s => !['hero', 'contacts'].includes(s.type)))
+
+/** Телефон/почта/адрес: из блока «Контакты», с откатом на карточку бизнеса. */
+const contactInfo = computed(() => {
+  const site = business.value?.contacts || {}
+  const block = contactsContent.value || {}
+  return {
+    phone: block.phone || site.phone || '',
+    email: block.email || site.email || '',
+    address: block.address || site.address || '',
+    hours: block.hours || '',
+  }
+})
+
+/** Обложка: фон из блока «Обложка», если задан. */
+const heroStyle = computed<Record<string, string>>(() =>
+  heroContent.value?.imageUrl ? { backgroundImage: `url(${heroContent.value.imageUrl})` } : {})
+
+const heroTitle = computed(() => heroContent.value?.title || business.value?.name || 'Загрузка…')
+const heroSubtitle = computed(() =>
+  heroContent.value?.subtitle || 'Выберите зал, дату и время — стоимость посчитается автоматически.')
+
 // --- Запрос доступности ------------------------------------------------------
 const today = () => dayjs().tz(tz.value).format('YYYY-MM-DD')
 
@@ -434,21 +469,24 @@ useHead(() => ({
 <template lang="pug">
 .wrap.theme-scope(:style="accentStyle")
   //- Шапка бизнеса ------------------------------------------------------------
-  header.biz
+  header.biz(:class="{ 'biz-hero': heroContent?.imageUrl }" :style="heroStyle")
     .biz-main
       Eyebrow Онлайн-бронирование
-      h1.biz-name {{ business?.name || 'Загрузка…' }}
-      p.biz-sub Выберите зал, дату и время — стоимость посчитается автоматически.
+      h1.biz-name {{ heroTitle }}
+      p.biz-sub {{ heroSubtitle }}
     .biz-contacts(v-if="business")
-      a.contact(v-if="business.contacts?.phone" :href="`tel:${business.contacts.phone}`")
+      a.contact(v-if="contactInfo.phone" :href="`tel:${contactInfo.phone}`")
         Icon(name="mdi:phone")
-        span {{ business.contacts.phone }}
-      a.contact(v-if="business.contacts?.email" :href="`mailto:${business.contacts.email}`")
+        span {{ contactInfo.phone }}
+      a.contact(v-if="contactInfo.email" :href="`mailto:${contactInfo.email}`")
         Icon(name="mdi:envelope-outline")
-        span {{ business.contacts.email }}
-      .contact(v-if="business.contacts?.address")
+        span {{ contactInfo.email }}
+      .contact(v-if="contactInfo.address")
         Icon(name="mdi:map-marker-outline")
-        span {{ business.contacts.address }}
+        span {{ contactInfo.address }}
+      .contact(v-if="contactInfo.hours")
+        Icon(name="mdi:clock-outline")
+        span {{ contactInfo.hours }}
 
   //- Ошибка загрузки ----------------------------------------------------------
   DashboardEmpty(
@@ -645,6 +683,29 @@ useHead(() => ({
           .summary-placeholder(v-else)
             Icon(name="mdi:hand-pointing-left")
             p Выберите свободное окно слева — здесь появится форма брони.
+
+    //- Контентные блоки страницы (ТЗ 3.6.1) -----------------------------------
+    .content(v-if="pageBlocks.length")
+      Card.content-block(v-for="block in pageBlocks" :key="block._id" type="alpha")
+        template(v-if="block.type === 'about'")
+          h2.content-title {{ block.content.title || 'О нас' }}
+          p.content-text {{ block.content.text }}
+        template(v-else-if="block.type === 'gallery'")
+          h2.content-title {{ block.content.title || 'Галерея' }}
+          .gallery(v-if="(block.content.images || []).length")
+            img.gallery-item(
+              v-for="(image, index) in block.content.images"
+              :key="index"
+              :src="image"
+              :alt="`${business?.name || ''} — фото ${index + 1}`"
+              loading="lazy"
+            )
+          p.content-text(v-else) Фотографии скоро появятся.
+        template(v-else-if="block.type === 'faq'")
+          h2.content-title {{ block.content.title || 'Частые вопросы' }}
+          details.faq(v-for="(item, index) in (block.content.items || [])" :key="index")
+            summary.faq-q {{ item.question }}
+            p.faq-a {{ item.answer }}
 
   footer.note
     span {{ footerNote }}
@@ -1054,6 +1115,78 @@ useHead(() => ({
   text-align center
   font-size 0.85rem
   color var(--color-text-muted)
+
+// --- Обложка из контента ----------------------------------------------------
+.biz-hero
+  position relative
+  padding 2rem
+  border-radius var(--radius-lg, 1rem)
+  background-size cover
+  background-position center
+  overflow hidden
+  &::after
+    content ''
+    position absolute
+    top 0
+    right 0
+    bottom 0
+    left 0
+    background linear-gradient(180deg, unquote('color-mix(in oklab, #000 35%, transparent)'), unquote('color-mix(in oklab, #000 60%, transparent)'))
+  > *
+    position relative
+    z-index 1
+  .biz-name
+    color #fff
+  .biz-sub
+    color unquote('color-mix(in oklab, #fff 88%, transparent)')
+  .contact
+    color #fff
+    :deep(svg)
+      color #fff
+
+// --- Контентные блоки страницы ----------------------------------------------
+.content
+  display flex
+  flex-direction column
+  gap 1rem
+  margin-top 1.5rem
+
+.content-title
+  margin 0 0 0.6rem
+  font-size var(--type-xl)
+
+.content-text
+  margin 0
+  line-height 1.6
+  color var(--color-text)
+
+.gallery
+  display grid
+  grid-template-columns repeat(auto-fill, minmax(12rem, 1fr))
+  gap 0.75rem
+
+.gallery-item
+  width 100%
+  height 11rem
+  object-fit cover
+  border-radius 0.6rem
+  background-color var(--color-surface-muted)
+
+.faq
+  padding 0.75rem 0
+  border-top 1px solid var(--color-main-border)
+  &:first-of-type
+    border-top none
+    padding-top 0
+
+.faq-q
+  font-weight 600
+  cursor pointer
+
+.faq-a
+  margin 0.5rem 0 0
+  color var(--color-text-muted)
+  line-height 1.55
 
 @media (max-width: 900px)
   .grid

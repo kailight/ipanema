@@ -178,6 +178,7 @@ async function main() {
       'locations', 'halls', 'tariffs', 'bookings', 'bookingSlots', 'bookingSeries',
       'businessClients', 'promocodes', 'apiTokens', 'webhookSubscriptions',
       'outboundEvents', 'inboundEvents', 'eventLog', 'mockSystems', 'mockDeliveries',
+      'contentPages', 'contentSections',
     ]) {
       await db.collection(collection).deleteMany({ businessId: { $in: staleIds } })
     }
@@ -294,6 +295,149 @@ async function main() {
       businessId, code: 'WEEKEND15', kind: 'percent', value: 15, hallIds: [String(hallIds[0]), String(hallIds[1])],
       minDurationMinutes: null, maxDiscount: 1500, validFrom: null, validUntil: null, maxUses: null,
       usedCount: 0, status: 'active', createdAt: now, updatedAt: now,
+    },
+  ])
+
+  // --- контент публичной страницы: «Simple ipanema editor» (ТЗ 3.6.1) ---
+  // Главная страница `home` и блоки, которые владелец редактирует в кабинете
+  // (`/dashboard/pages`). Порядок задаёт `weight`; `hero` и `contacts` наполняют
+  // шапку страницы брони, остальные идут под формой.
+  const homePageId = String((await db.collection('contentPages').insertOne({
+    businessId,
+    slug: 'home',
+    title: 'Главная',
+    enabled: true,
+    weight: 0,
+    createdAt: now,
+    updatedAt: now,
+  })).insertedId)
+
+  await db.collection('contentSections').insertMany([
+    {
+      businessId,
+      pageId: homePageId,
+      type: 'hero',
+      enabled: true,
+      weight: 0,
+      content: {
+        title: 'Example dance studio',
+        subtitle: 'Танцевальные залы в центре Москвы: выбирайте зал, дату и время — стоимость посчитается сама.',
+      },
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      businessId,
+      pageId: homePageId,
+      type: 'about',
+      enabled: true,
+      weight: 1,
+      content: {
+        title: 'О студии',
+        text: 'Десять залов с зеркальными стенами, профессиональным звуком и танцевальным покрытием. '
+          + 'Мы работаем каждый день с 09:00 до 23:00, а онлайн-бронирование открыто круглосуточно.',
+      },
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      businessId,
+      pageId: homePageId,
+      type: 'gallery',
+      enabled: true,
+      weight: 2,
+      content: { title: 'Наши залы', images: ['/hero-dance-hall.jpg'] },
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      businessId,
+      pageId: homePageId,
+      type: 'faq',
+      enabled: true,
+      weight: 3,
+      content: {
+        title: 'Частые вопросы',
+        items: [
+          { question: 'Как забронировать зал?', answer: 'Выберите зал, дату и время на этой странице, укажите имя и телефон — бронь подтвердится сразу.' },
+          { question: 'Можно ли отменить бронь?', answer: 'Да. Отменить бронь можно в личном кабинете не позднее чем за 24 часа до начала.' },
+          { question: 'Есть ли промокоды?', answer: 'Да, поле промокода есть в форме брони. Например, DANCE10 даёт скидку 10%.' },
+        ],
+      },
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      businessId,
+      pageId: homePageId,
+      type: 'contacts',
+      enabled: true,
+      weight: 4,
+      content: {
+        title: 'Контакты',
+        phone: '+7 495 000-00-01',
+        email: 'demo@ipanema.app',
+        address: 'Москва, ул. Танцевальная, 1',
+        hours: 'Ежедневно 09:00–23:00',
+      },
+      createdAt: now,
+      updatedAt: now,
+    },
+  ])
+
+  // Вторая страница — «О нас»: показывает, что страниц может быть несколько,
+  // а у каждой свой набор блоков. Порядок страниц задаёт `weight`.
+  const aboutPageId = String((await db.collection('contentPages').insertOne({
+    businessId,
+    slug: 'about',
+    title: 'О нас',
+    enabled: true,
+    weight: 1,
+    createdAt: now,
+    updatedAt: now,
+  })).insertedId)
+
+  await db.collection('contentSections').insertMany([
+    {
+      businessId,
+      pageId: aboutPageId,
+      type: 'about',
+      enabled: true,
+      weight: 0,
+      content: {
+        title: 'Кто мы',
+        text: 'Example dance studio — это десять залов для танцев, репетиций и съёмок. '
+          + 'Мы открылись в 2015 году и с тех пор помогаем школам, студиям и командам '
+          + 'находить площадку под свои задачи: от утренних репетиций до вечерних классов.',
+      },
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      businessId,
+      pageId: aboutPageId,
+      type: 'gallery',
+      enabled: true,
+      weight: 1,
+      content: { title: 'Как это выглядит', images: ['/hero-dance-hall.jpg'] },
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      businessId,
+      pageId: aboutPageId,
+      type: 'faq',
+      enabled: true,
+      weight: 2,
+      content: {
+        title: 'Организационные вопросы',
+        items: [
+          { question: 'Можно ли приехать на экскурсию?', answer: 'Да, напишите нам — покажем залы и расскажем, что входит в стоимость.' },
+          { question: 'Есть ли парковка?', answer: 'Рядом с основной площадкой есть бесплатная парковка для клиентов.' },
+        ],
+      },
+      createdAt: now,
+      updatedAt: now,
     },
   ])
 
@@ -614,6 +758,7 @@ async function main() {
   console.log(`  площадки       2, залов ${halls.length}, тарифов ${tariffDocs.length}, промокодов 3`)
   console.log(`  клиенты        ${clients.length}`)
   console.log(`  брони          ${bookings.length} (отменено ${cancelled}), слотов ${slots.length}`)
+  console.log('  контент        страницы home и about, 8 блоков (обложка, о нас, галерея, FAQ, контакты)')
   console.log('')
   console.log('Вход по телефону (код всегда 0000):')
   console.log('  владелец       +79990000001')

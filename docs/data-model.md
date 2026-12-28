@@ -147,7 +147,7 @@ maxDiscount, validFrom, validUntil, maxUses, usedCount, status }`
 ```
 
 Индексы: `{ status: 1, nextAttemptAt: 1 }` (выборка воркером),
-`{ idempotencyKey: 1 } unique` (защита от дублей на нашей стороне).
+`{ idempotencyKey: 1 } unique` (защита от дублей на стороне платформы).
 
 ### inboundEvents — входящие события
 
@@ -160,6 +160,28 @@ maxDiscount, validFrom, validUntil, maxUses, usedCount, status }`
 
 Облегчённая витрина для страницы «Интеграции»: `{ businessId, direction: 'out' | 'in', type,
 status, bookingId, message, at }` · индекс `{ businessId: 1, at: -1 }`.
+
+### contentPages / contentSections — контент публичной страницы (ТЗ 3.6.1)
+
+Свой простой редактор страницы бизнеса («Simple ipanema editor»). Коллекции названы
+`contentPages` и `contentSections`, а не `pages`/`sections`, чтобы не смешиваться с
+платформенным контентом `eve-core` (тот размечается `Source: APP_ID`).
+
+```js
+contentPages    { _id, businessId, slug, title, enabled, weight, createdAt, updatedAt }
+contentSections { _id, businessId, pageId, type, enabled, weight, content, createdAt, updatedAt }
+```
+
+- `type` — один из блоков: `hero` (обложка), `about` (о нас), `contacts` (контакты),
+  `gallery` (галерея), `faq` (вопросы и ответы). Каждому типу набор полей задаёт реестр
+  `shared/data/contentSections.ts`, по нему же сервер чистит содержимое.
+- Главная страница — `slug: 'home'`: на ней живёт форма брони, её нельзя удалить
+  и нельзя выключить.
+- Интерфейс редактора — две страницы кабинета: `/dashboard/pages` показывает список
+  страниц (включена/выключена, число блоков), а блоки одной страницы правятся на
+  `/dashboard/page/<slug>/sections` (добавить, изменить, переставить, удалить).
+- Индексы: `contentPages { businessId: 1, slug: 1 }` unique,
+  `contentSections { businessId: 1, pageId: 1, weight: 1 }`.
 
 ## Целостность данных
 

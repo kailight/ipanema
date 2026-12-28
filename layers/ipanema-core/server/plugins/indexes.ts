@@ -61,6 +61,12 @@ const INDEXES: Array<[string, Record<string, 1 | -1>, Record<string, any>]> = [
 
   ['eventLog', { businessId: 1, at: -1 }, { name: 'business_recent' }],
 
+  // Контент публичной страницы (ТЗ 3.6.1). Коллекции названы `contentPages` /
+  // `contentSections`, чтобы не смешиваться с платформенными `pages`/`sections`
+  // (`Source: APP_ID`) из eve-core.
+  ['contentPages', { businessId: 1, slug: 1 }, { name: 'business_slug_unique', unique: true }],
+  ['contentSections', { businessId: 1, pageId: 1, weight: 1 }, { name: 'page_order' }],
+
   ['otpCodes', { phone: 1, purpose: 1 }, { name: 'phone_purpose' }],
   ['otpCodes', { expiresAt: 1 }, { name: 'ttl', expireAfterSeconds: 0 }],
 ]
