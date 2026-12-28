@@ -41,6 +41,26 @@ export function sessionCookieName(): string {
   return `${appId()}${SESSION_COOKIE_SUFFIX}`
 }
 
+/**
+ * Domain for the session cookie. Empty in a single-host deployment (the cookie
+ * stays host-only). When the app serves tenant subdomains, set `BASE_DOMAIN`
+ * (`ipanema.app`) so one sign-in is valid on the base domain and on every
+ * `<slug>.<BASE_DOMAIN>` — otherwise a client who signs in on the main domain
+ * would be logged out on their venue's subdomain.
+ *
+ * `localhost` (dev) and bare IPs are deliberately skipped: browsers treat them
+ * specially and reject a `Domain=localhost` cookie on `example.localhost`, which
+ * would break sign-in. Dev keeps a host-only cookie per subdomain.
+ * `SESSION_COOKIE_DOMAIN` overrides both rules for unusual setups.
+ */
+export function sessionCookieDomain(): string | undefined {
+  const explicit = String(process.env.SESSION_COOKIE_DOMAIN || '').trim()
+  if (explicit) return explicit
+  const base = String(process.env.BASE_DOMAIN || '').trim()
+  if (!base || base === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(base)) return undefined
+  return base
+}
+
 /** Drops password fields before an account leaves the server. */
 export function stripAccountSecrets(account: Account): Account {
   const safe: Account = { ...account }
@@ -59,12 +79,14 @@ export async function createSession(event: H3Event, accountId: string): Promise<
     expires_at: expiresAt,
   })
 
+  const domain = sessionCookieDomain()
   setCookie(event, sessionCookieName(), token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: useSecurityLevel() >= 9 && String(useRuntimeConfig().public.env.MODE) === 'prod',
     path: '/',
     maxAge: SESSION_DAYS * 24 * 60 * 60,
+    ...(domain ? { domain } : {}),
   })
 
   return token
@@ -104,7 +126,8 @@ export async function destroySession(event: H3Event): Promise<void> {
   if (token) {
     await db.collection(SESSION_COLLECTION).deleteOne({ token })
   }
-  deleteCookie(event, sessionCookieName(), { path: '/' })
+  const domain = sessionCookieDomain()
+  deleteCookie(event, sessionCookieName(), { path: '/', ...(domain ? { domain } : {}) })
 }
 
 /** Throws 401 when there is no valid session. */
