@@ -2,6 +2,7 @@ import type { Booking, Hall } from '#types'
 import { requireApiBusiness } from '../../utils/apiTokens'
 import { bookingListItem } from '../../utils/dto'
 import { db } from '../../../../eve-core/server/utils/mongo/!connect'
+import { dayBoundsUtc, tzOf } from '../../utils/time'
 import { sid } from '../../utils/ids'
 
 /**
@@ -14,8 +15,17 @@ export default defineIpnHandler(async (event) => {
   const query = getQuery(event)
 
   const filter: Record<string, any> = { businessId }
-  if (query.from) filter.startsAt = { $gte: String(query.from) }
-  if (query.to) filter.endsAt = { $lte: String(query.to) }
+
+  // `from`/`to` — локальные даты бизнеса; границы считаем в его таймзоне и берём
+  // пересечение с периодом (документация: docs/api.md).
+  const bounds = dayBoundsUtc(
+    query.from ? String(query.from) : undefined,
+    query.to ? String(query.to) : undefined,
+    tzOf(business),
+  )
+  if (bounds.to) filter.startsAt = { $lt: bounds.to }
+  if (bounds.from) filter.endsAt = { $gt: bounds.from }
+
   if (query.hallId) filter.hallId = String(query.hallId)
   if (query.status) filter.status = String(query.status)
   if (query.externalId) filter.externalId = String(query.externalId)

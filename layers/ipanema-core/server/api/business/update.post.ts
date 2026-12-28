@@ -1,6 +1,7 @@
 import { clearBusinessCache, requireBusinessOwner } from '../../utils/businessContext'
 import { publicBusiness } from '../../utils/dto'
 import { normalizeSlug, isValidSlug } from '../../utils/slug'
+import { db } from '../../../../eve-core/server/utils/mongo/!connect'
 import { fail } from '../../utils/errors'
 import { cleanEmail, cleanText, nowIso, sid } from '../../utils/ids'
 

@@ -2,6 +2,7 @@ import type { Booking, Hall } from '#types'
 import { requireAccountBusiness } from '../../utils/businessContext'
 import { bookingListItem } from '../../utils/dto'
 import { db } from '../../../../eve-core/server/utils/mongo/!connect'
+import { dayBoundsUtc, tzOf } from '../../utils/time'
 import { sid } from '../../utils/ids'
 
 /** Список броней с фильтрами: период, зал, статус, клиент, поиск по имени/телефону. */
@@ -11,8 +12,17 @@ export default defineIpnHandler(async (event) => {
   const query = getQuery(event)
 
   const filter: Record<string, any> = { businessId }
-  if (query.from) filter.startsAt = { ...(filter.startsAt || {}), $gte: String(query.from) }
-  if (query.to) filter.endsAt = { ...(filter.endsAt || {}), $lte: String(query.to) }
+
+  // Даты приходят локальными (`YYYY-MM-DD`), поэтому границы считаем в таймзоне
+  // бизнеса и берём пересечение с периодом — как в календаре, а не сравнением строк.
+  const bounds = dayBoundsUtc(
+    query.from ? String(query.from) : undefined,
+    query.to ? String(query.to) : undefined,
+    tzOf(business),
+  )
+  if (bounds.to) filter.startsAt = { $lt: bounds.to }
+  if (bounds.from) filter.endsAt = { $gt: bounds.from }
+
   if (query.hallId) filter.hallId = String(query.hallId)
   if (query.clientId) filter.clientId = String(query.clientId)
   if (query.status) filter.status = String(query.status)

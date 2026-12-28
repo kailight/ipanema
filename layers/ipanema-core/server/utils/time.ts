@@ -38,6 +38,25 @@ export function localToUtc(dateKey: string, time: string, tz = DEFAULT_TIMEZONE)
   return dayjs.tz(`${dateKey} ${time}`, 'YYYY-MM-DD HH:mm', tz).toISOString()
 }
 
+/**
+ * Границы периода в UTC по локальным датам бизнеса: нижняя — начало дня `from`,
+ * верхняя — начало следующего дня за `to` (эксклюзивная). Так фильтр списка
+ * считает те же сутки, что и календарь, а не сравнивает строки «как получится».
+ */
+export function dayBoundsUtc(from?: string, to?: string, tz = DEFAULT_TIMEZONE): { from?: string, to?: string } {
+  const bounds: { from?: string, to?: string } = {}
+  const dayStart = (value: string) => {
+    const key = String(value).slice(0, 10)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null
+    return dayjs.tz(key, 'YYYY-MM-DD', tz).startOf('day')
+  }
+  const start = from ? dayStart(from) : null
+  const end = to ? dayStart(to) : null
+  if (start && start.isValid()) bounds.from = start.toISOString()
+  if (end && end.isValid()) bounds.to = end.add(1, 'day').toISOString()
+  return bounds
+}
+
 /** Минуты от полуночи для `HH:mm`. */
 export function minutesOfDay(time: string): number {
   const [h, m] = time.split(':').map(Number)

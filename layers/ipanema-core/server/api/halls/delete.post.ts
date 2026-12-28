@@ -34,5 +34,8 @@ export default defineIpnHandler(async (event) => {
   await db.collection('halls').deleteOne({ _id: hall._id })
   await db.collection('tariffs').deleteMany({ businessId, hallId })
   await db.collection('bookingSlots').deleteMany({ businessId, hallId })
+  // Серии зала: зала больше нет, и ссылаться им не на что. Физически удаляем
+  // вместе с залом; прошлые брони серии остаются в истории.
+  await db.collection('bookingSeries').deleteMany({ businessId, hallId })
   return { deleted: true }
 })

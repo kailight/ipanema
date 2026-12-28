@@ -53,7 +53,9 @@ export async function requireApiBusiness(event: any): Promise<ApiAuthContext> {
   // `record.businessId` — доменная ссылка (строка), а `businesses._id` — ObjectId.
   const business = await db.collection('businesses').findOne({ _id: new ObjectId(String(record.businessId)) }) as unknown as Business | null
   if (!business) fail('NOT_AUTHORIZED')
-  if (business.status === 'suspended') fail('FORBIDDEN')
+  // Токен работает только у активного бизнеса: у `draft` (регистрация не
+  // завершена) и `suspended` доступа к API нет.
+  if (business.status !== 'active') fail('FORBIDDEN')
 
   await db.collection(COLLECTION).updateOne({ _id: record._id }, { $set: { lastUsedAt: nowIso() } })
 

@@ -24,7 +24,9 @@ export default defineIpnHandler(async (event) => {
   const cards = await db.collection('businessClients')
     .find({ businessId: String(booking.businessId), $or: [{ accountId }, ...(phone ? [{ phone }] : [])] })
     .toArray()
-  const owns = String(booking.clientPhone || '') === phone
+  // Пустой телефон не доказывает владение: у броней, созданных сотрудником без
+  // телефона, `clientPhone` тоже пустой, и `'' === ''` открывало бы чужую бронь.
+  const owns = (phone !== '' && String(booking.clientPhone || '') === phone)
     || cards.some(card => sid(card._id) === sid(booking.clientId))
   if (!owns) fail('FORBIDDEN')
 

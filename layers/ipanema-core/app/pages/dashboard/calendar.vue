@@ -54,6 +54,14 @@ const load = async () => {
 await load()
 watch([weekStartKey, hallFilter, includeCancelled], () => { load() })
 
+// Часовой пояс бизнеса догружается асинхронно. Если он отличается от значения по
+// умолчанию, пересчитываем начало недели в зоне бизнеса — иначе у тенантов не из
+// Москвы неделя на границе суток начиналась бы не с того дня.
+watch(tz, (value) => {
+  const monday = mondayOf(dayjs().tz(value)).format('YYYY-MM-DD')
+  if (monday !== weekStartKey.value) weekStartKey.value = monday
+})
+
 const shiftWeek = (delta: number) => {
   weekStartKey.value = weekStart.value.add(delta, 'week').format('YYYY-MM-DD')
 }
