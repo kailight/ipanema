@@ -113,27 +113,44 @@ Idempotency-Key: evt_7f3c...
 ## Входящие события (ТЗ 3.5)
 
 ```
-POST /api/integrations/amo/:businessId/events
+POST /api/hooks/inbound
 Authorization: Bearer ipn_...
-Idempotency-Key: <externalId>
 ```
 
 ```json
-{ "externalId": "amo:lead:99123", "type": "booking.status_changed",
-  "bookingId": "…", "externalBookingId": "amo:deal:555", "status": "confirmed" }
 { "externalId": "amo:lead:99124", "type": "booking.cancelled",
-  "bookingId": "…", "reason": "клиент передумал" }
+  "payload": { "bookingId": "…" } }
+{ "externalId": "amo:lead:99123", "type": "booking.updated",
+  "payload": { "bookingId": "…", "startsAt": "2026-12-29T19:00:00Z", "endsAt": "2026-12-29T21:00:00Z" } }
 ```
 
-- `Idempotency-Key`/`externalId` уникальны на уровне бизнеса: повтор возвращает сохранённый
-  результат первой обработки и ничего не меняет (`inboundEvents`).
-- Неизвестный `bookingId` → `404`; попытка изменить завершённую бронь → `409`;
-  внешней системе отвечаем тем же телом, чтобы она могла ретраить осмысленно.
-- Невалидная подпись → `401`, событие сохраняется в журнале как `rejected` для разбора.
+- Токен доступа определяет бизнес: внешняя система может трогать только свой тенант.
+- `externalId` уникален на уровне бизнеса (`inboundEvents {businessId, source, externalId}`):
+  повтор возвращает `{ "duplicate": true }` и не меняет бронь второй раз.
+- Типы: `ping` (проверка токена), `booking.cancelled`, `booking.payment_changed`/`booking.paid`,
+  `booking.updated` (`startsAt`/`endsAt` — перенос, `status` — смена статуса).
+- Неизвестный `bookingId` или нечего менять → запись со статусом `rejected` в журнале
+  `inboundEvents`; ошибка применения → `failed`; успех → `processed`.
 
-## Имитация внешней системы
+## Имитация внешней системы (ТЗ 3.5)
 
-В репозитории есть запускаемая имитация amoCRM (`scripts/mock-amo.mjs`): принимает наши
-вебхуки, пишет их в журнал, умеет по кнопке или по расписанию подтвердить бронь и отменить
-её через наш API. Так двусторонний обмен проверяется целиком, без доступа к реальной
-amoCRM. Инструкция — в [`deployment.md`](deployment.md).
+Имитация живёт в кабинете — страница `/dashboard/amo-emu` (под владельцем бизнеса). Она
+играет роль чужой CRM и позволяет проверить двусторонний обмен без доступа к реальной
+amoCRM.
+
+```
+GET  /api/amo/state     → настройки имитации, подписка, журналы (принятые вебхуки,
+                          исходящие доставки, обратные вызовы)
+POST /api/amo/send      → имитация зовёт наш API: POST /api/hooks/inbound с токеном
+POST /api/amo/reset     → очистка журнала принятых вебхуков
+POST /api/amo/webhook   → приёмник наших вебхуков (без сессии, только подпись)
+```
+
+- `POST /api/amo/webhook` проверяет `x-ipn-signature` (`sha256=HMAC-SHA256(тело, секрет
+  подписки)`) по каждому активному секрету и отсекает повтор уникальным индексом
+  `mockDeliveries {businessId, eventId}` — ответ `{ "duplicate": true }` без новой записи.
+  Подпись не совпала → `401`, тело не JSON → `400`.
+- `POST /api/amo/send` показывает идемпотентность в обратную сторону: тот же внешний id
+  возвращает `duplicate: true`.
+- Адрес приёмника, токен и секрет лежат в `mockSystems` и создаются `pnpm seed`
+  (`AMO_BASE_URL` / `AMO_RECEIVE_URL` переопределяют адреса).

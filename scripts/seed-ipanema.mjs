@@ -470,7 +470,7 @@ async function main() {
 
   // --- подписка на события и токен API ---
   // События доставляются на страницу-имитацию amoCRM внутри этого же приложения
-  // (`/amo-emu`): она принимает вебхуки, проверяет подпись и показывает журнал.
+  // (`/dashboard/amo-emu`): она принимает вебхуки, проверяет подпись и показывает журнал.
   const webhookSecret = `whsec_${randomBytes(16).toString('hex')}`
   const amoReceiveUrl = process.env.AMO_RECEIVE_URL || 'http://localhost:3021/api/amo/webhook'
   const subscriptionId = String((await db.collection('webhookSubscriptions').insertOne({
@@ -497,8 +497,9 @@ async function main() {
     createdBy: ownerId,
   })
 
-  // Настройки имитации внешней системы: страница `/amo-emu` берёт отсюда адрес,
-  // токен и секрет. В реальной amoCRM эти значения лежали бы на её стороне.
+  // Настройки имитации внешней системы: страница `/dashboard/amo-emu` берёт
+  // отсюда адрес, токен и секрет. В реальной amoCRM эти значения лежали бы на её
+  // стороне.
   await db.collection('mockSystems').insertOne({
     businessId,
     kind: 'amocrm',
@@ -611,7 +612,7 @@ async function main() {
   console.log('  клиент         +79990000009')
   console.log('')
   console.log('Витрина:   http://example.localhost:3021/  или  /api/public/business?business=example')
-  console.log('Имитация amoCRM: http://example.localhost:3021/amo-emu')
+  console.log('Имитация amoCRM: http://example.localhost:3021/dashboard/amo-emu')
   console.log(`Токен API: ${apiToken}`)
   console.log(`Секрет вебхука: ${webhookSecret}`)
   console.log('')
