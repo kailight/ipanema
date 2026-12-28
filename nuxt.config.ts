@@ -6,26 +6,17 @@ const env = process.env
 const { resolve } = createResolver(import.meta.url)
 
 export default defineNuxtConfig({
-  compatibilityDate: '2026-06-01',
+  compatibilityDate: '2026-01-01',
 
-  // Security level for eve-core. 9 means scrypt password hashes, server-side
-  // sessions in the `sessions` collection and an HTTP-only cookie. See
-  // layers/eve-core/server/utils/securityLevel.ts for the full contract.
+  // Уровень безопасности eve-core. 9 — scrypt-хеши, серверные сессии в коллекции
+  // `sessions` и HTTP-only cookie. Контракт уровней — в
+  // layers/eve-core/server/utils/securityLevel.ts. Понижать запрещено.
   securityLevel: 9,
 
-  // Ipanema keeps its own copies of the eve layers so the app can be deployed on
-  // its own. They are copied from the Somatrix app, which follows the same stack
-  // as nvibes and Handshake; keep them in sync manually.
+  // Приложение расширяет только доменный слой; сам слой расширяет eve-ui/eve-core.
   extends: [
-    './layers/eve-ui',
-    './layers/eve-core',
+    './layers/ipanema-core',
   ],
-
-  alias: {
-    '#types': resolve('./layers/eve-core/shared/types'),
-    '#this': resolve('./'),
-    '#eve-core': resolve('./layers/eve-core'),
-  },
 
   devtools: {
     enabled: false
@@ -39,8 +30,7 @@ export default defineNuxtConfig({
     'nuxt-viewport',
   ],
 
-  // eve-ui's useBreakpoint reads these names through nuxt-viewport. The
-  // defaults below match the breakpoints the layer was written against.
+  // nuxt-viewport: `useBreakpoint()` из eve-ui читает эти имена.
   viewport: {
     breakpoints: {
       smobile: 375,
