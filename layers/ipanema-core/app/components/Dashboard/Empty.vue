@@ -4,14 +4,17 @@ withDefaults(defineProps<{
   icon?: string
   title: string
   text?: string
+  /** Занимает всю строку сетки страницы: пустое состояние относится ко всему списку. */
+  grid?: boolean
 }>(), {
   icon: 'mdi:inbox-outline',
   text: '',
+  grid: false,
 })
 </script>
 
 <template lang="pug">
-.empty
+.empty(:class="{ grid: props.grid }")
   Icon.empty-icon(:name="icon")
   .empty-title {{ title }}
   p.empty-text(v-if="text") {{ text }}
@@ -29,6 +32,10 @@ withDefaults(defineProps<{
   padding 3rem 1rem
   text-align center
   color var(--color-text-muted)
+
+// На странице-сетке пустое состояние занимает всю строку, а не одну колонку.
+.empty.grid
+  grid-column 1/-1
 
 .empty-icon
   font-size 3rem

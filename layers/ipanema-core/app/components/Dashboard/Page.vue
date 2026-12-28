@@ -16,9 +16,12 @@ const props = withDefaults(defineProps<{ grid?: boolean }>(), { grid: false })
   padding 6rem 2rem 5rem 2rem
   min-height 100vh
   align-content start
-  align-items start
 .dashboard-page.grid
   display grid
   grid-template-columns repeat(auto-fill, minmax(18rem, 1fr))
   gap 1rem
+  // Карточки одного ряда растягиваются до самой высокой, поэтому подвал карточки
+  // (кнопки «Изменить» / «Удалить») встаёт на одну линию во всём ряду. Растяжение
+  // даёт `align-items stretch` — сетка не выравнивает элементы по верху.
+  align-items stretch
 </style>

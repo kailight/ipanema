@@ -168,6 +168,9 @@ dd
 
 .series-actions
   display flex
+  // У серии одно действие — отмена; держим его у правого края карточки, как
+  // «Удалить» на остальных карточках.
+  justify-content flex-end
   gap 0.5rem
   margin-top auto
   padding-top 0.5rem

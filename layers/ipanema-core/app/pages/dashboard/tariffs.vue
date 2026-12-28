@@ -173,6 +173,9 @@ dd
 
 .tariff-actions
   display flex
+  // Кнопки разнесены по краям карточки: «Изменить» слева, «Удалить» справа.
+  // Так по ним проще попасть и они не читаются как одна группа.
+  justify-content space-between
   gap 0.5rem
   margin-top auto
   padding-top 0.5rem

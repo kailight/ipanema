@@ -137,7 +137,7 @@ DashboardPage.grid
 
   DashboardHint
     | Приёмник событий amoCRM (имитация) открывается на странице
-    NuxtLink.link(to="/amo-emu")  /amo-emu
+    NuxtLink.link(to="/dashboard/amo-emu")  Имитация amoCRM
     |  — там видно, как приходят вебхуки.
 
   Card(type="alpha").panel
@@ -266,15 +266,19 @@ DashboardPage.grid
   margin 0 0 0.75rem
   font-size var(--type-lg)
 
+// Таблица — один грид, а строки делят его колонки через `subgrid`. Иначе каждая
+// строка была бы отдельным гридом, и `auto` в последней колонке подгоняла бы
+// ширины под содержимое строки: колонки «плавали» от строки к строке.
 .table
-  display flex
-  flex-direction column
+  display grid
+  grid-template-columns minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr) auto
+  column-gap 0.75rem
 
 .tri
   display grid
-  grid-template-columns minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr) auto
+  grid-template-columns subgrid
+  grid-column 1/-1
   align-items center
-  gap 0.75rem
   padding 0.45rem 0
   border-top 1px solid var(--color-main-border)
 

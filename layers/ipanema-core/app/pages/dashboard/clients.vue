@@ -128,16 +128,20 @@ DashboardPage.grid
   font-size var(--type-sm)
   color var(--color-text-muted)
 
+// Таблица — один грид, строки делят его колонки через `subgrid`: иначе `auto` в
+// последней колонке подгоняла бы ширины под содержимое каждой строки отдельно и
+// колонки «плавали» по вертикали.
 .table
-  display flex
-  flex-direction column
+  display grid
+  grid-template-columns minmax(0, 1.4fr) minmax(0, 1.2fr) 5rem minmax(0, 1fr) minmax(0, 0.9fr) auto
+  column-gap 0.75rem
 
 .thead
 .tr
   display grid
-  grid-template-columns minmax(0, 1.4fr) minmax(0, 1.2fr) 5rem minmax(0, 1fr) minmax(0, 0.9fr) auto
+  grid-template-columns subgrid
+  grid-column 1/-1
   align-items center
-  gap 0.75rem
 
 .thead
   padding-bottom 0.35rem
@@ -169,6 +173,6 @@ DashboardPage.grid
 @media (max-width: 800px)
   .thead
     display none
-  .tr
+  .table
     grid-template-columns 1fr auto
 </style>

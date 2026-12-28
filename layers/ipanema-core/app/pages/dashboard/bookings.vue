@@ -224,16 +224,19 @@ DashboardPage.grid
   font-size var(--type-sm)
   color var(--color-text-muted)
 
+// Список — один грид, строки делят его колонки через `subgrid`: иначе три `auto`
+// колонки подгонялись бы под содержимое каждой строки отдельно и «плыли».
 .rows
-  display flex
-  flex-direction column
+  display grid
+  grid-template-columns minmax(0, 1.6fr) minmax(0, 1.4fr) auto auto auto
+  column-gap 1rem
 
 .row
   display grid
-  grid-template-columns minmax(0, 1.6fr) minmax(0, 1.4fr) auto auto auto
+  grid-template-columns subgrid
+  grid-column 1/-1
   align-items center
-  gap 1rem
-  padding 0.6rem 0.25rem
+  padding 0.6rem 0
   border-top 1px solid var(--color-main-border)
 
 .row-main
@@ -276,6 +279,6 @@ DashboardPage.grid
   justify-content flex-end
 
 @media (max-width: 900px)
-  .row
+  .rows
     grid-template-columns 1fr auto
 </style>

@@ -169,6 +169,8 @@ dd
 
 .promo-actions
   display flex
+  // Кнопки разнесены по краям карточки: «Изменить» слева, «Удалить» справа.
+  justify-content space-between
   gap 0.5rem
   margin-top auto
   padding-top 0.5rem
