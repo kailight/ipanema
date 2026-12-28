@@ -9,7 +9,8 @@ import { cleanText, isValidPhone, normalizePhone, sid } from '../../utils/ids'
  *
  * Обязателен `idempotencyKey`: внешняя система может повторить запрос при
  * таймауте, и повтор вернёт ту же бронь, а не создаст вторую. Ключ уникален в
- * рамках базы (индекс `bookings.idempotencyKey`).
+ * рамках бизнеса (индекс `bookings { businessId, idempotencyKey }`), поэтому
+ * одинаковые ключи разных арендаторов не мешают друг другу.
  */
 export default defineIpnHandler(async (event) => {
   const { business } = await requireApiBusiness(event)

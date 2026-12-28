@@ -1,13 +1,28 @@
 import { connect, db } from '../../../eve-core/server/utils/mongo/!connect'
 
 /**
- * Индексы домена. Создаются один раз при старте процесса. Все составные
- * индексы начинаются с `businessId` — так изоляция тенантов и скорость
- * запросов совпадают. Уникальный индекс `bookingSlots` физически не даёт
- * создать пересекающиеся брони одного зала (docs/data-model.md).
+ * Индексы домена. Создаются один раз при старте процесса. Все составные индексы
+ * по тенантным данным начинаются с `businessId` — так изоляция тенантов и
+ * скорость запросов совпадают. Исключение — платформенные коллекции без
+ * тенанта (`otpCodes`: `{ phone, purpose }`). Уникальный индекс `bookingSlots`
+ * физически не даёт создать пересекающиеся брони одного зала (docs/data-model.md).
  *
- * Создание идемпотентно: повторный старт не меняет существующие индексы.
+ * Уникальные ключи, зависящие от клиента (идемпотентность), обязаны входить в
+ * состав с `businessId`: иначе ключ одного арендатора столкнётся с ключом
+ * другого.
+ *
+ * Создание идемпотентно: повторный старт не меняет существующие индексы. Если
+ * индекс с тем же именем уже есть с другими опциями, он пересоздаётся; устаревшие
+ * индексы из `LEGACY_INDEXES` удаляются.
  */
+const LEGACY_INDEXES: Array<[string, string]> = [
+  // Устаревшие индексы прошлых версий: удаляем по имени перед созданием новых,
+  // чтобы старые правила уникальности не сосуществовали с новыми (иначе,
+  // например, глобальный `bookings.idempotencyKey` продолжал бы блокировать
+  // вставки броней в других тенантах).
+  ['bookings', 'idempotency_unique'],
+]
+
 const INDEXES: Array<[string, Record<string, 1 | -1>, Record<string, any>]> = [
   ['businesses', { slug: 1 }, { unique: true, name: 'slug_unique' }],
   ['locations', { businessId: 1, name: 1 }, { name: 'business_name' }],
@@ -19,10 +34,17 @@ const INDEXES: Array<[string, Record<string, 1 | -1>, Record<string, any>]> = [
   ['bookings', { businessId: 1, hallId: 1, startsAt: 1, endsAt: 1 }, { name: 'hall_window' }],
   ['bookings', { businessId: 1, clientId: 1, startsAt: -1 }, { name: 'client_window', sparse: true }],
   ['bookings', { businessId: 1, status: 1, startsAt: 1 }, { name: 'status_window' }],
-  ['bookings', { idempotencyKey: 1 }, { name: 'idempotency_unique', unique: true, sparse: true }],
+  // Ключ идемпотентности задаёт клиент (интеграция), поэтому он уникален в рамках
+  // бизнеса: два арендатора со своим «order-1» не мешают друг другу и не видят
+  // чужую бронь (docs/api.md, «Идемпотентность»).
+  ['bookings', { businessId: 1, idempotencyKey: 1 }, {
+    name: 'business_idempotency_unique',
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: 'string' } },
+  }],
   ['bookings', { businessId: 1, seriesId: 1 }, { name: 'series' }],
 
-  ['bookingSlots', { hallId: 1, slotStart: 1 }, { name: 'hall_slot_unique', unique: true }],
+  ['bookingSlots', { businessId: 1, hallId: 1, slotStart: 1 }, { name: 'hall_slot_unique', unique: true }],
   ['bookingSlots', { bookingId: 1 }, { name: 'booking' }],
 
   ['bookingSeries', { businessId: 1, status: 1 }, { name: 'business_status' }],
@@ -48,7 +70,7 @@ const INDEXES: Array<[string, Record<string, 1 | -1>, Record<string, any>]> = [
   ['webhookSubscriptions', { businessId: 1, status: 1 }, { name: 'business_status' }],
 
   ['outboundEvents', { status: 1, nextAttemptAt: 1 }, { name: 'queue' }],
-  ['outboundEvents', { idempotencyKey: 1 }, { name: 'event_unique', unique: true }],
+  ['outboundEvents', { businessId: 1, idempotencyKey: 1 }, { name: 'event_unique', unique: true }],
 
   ['inboundEvents', { businessId: 1, source: 1, externalId: 1 }, { name: 'inbound_unique', unique: true }],
 
@@ -74,6 +96,15 @@ const INDEXES: Array<[string, Record<string, 1 | -1>, Record<string, any>]> = [
 export default defineNitroPlugin(async () => {
   try {
     await connect()
+
+    for (const [collection, name] of LEGACY_INDEXES) {
+      try {
+        await db.collection(collection).dropIndex(name)
+        console.info(`ipanema-core: устаревший индекс ${collection}.${name} удалён`)
+      } catch {
+        // Индекса нет — это нормальный случай на чистой базе.
+      }
+    }
 
     for (const [collection, spec, options] of INDEXES) {
       try {

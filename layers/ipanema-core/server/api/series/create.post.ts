@@ -83,6 +83,9 @@ export default defineIpnHandler(async (event) => {
         comment: cleanText(params?.comment, 500),
         createdBy: sid(account._id),
         withAlternatives: false,
+        // Каждую бронь серии не объявляем: ниже уходит одно агрегирующее событие,
+        // чтобы внешняя система не получала десятки уведомлений (ТЗ 3.5).
+        skipEvents: true,
       })
       generated += 1
       lastBooking = booking
@@ -101,11 +104,10 @@ export default defineIpnHandler(async (event) => {
   )
 
   if (lastBooking) {
-    // Одно агрегирующее событие: внешней системе не нужны десятки уведомлений.
-    await enqueueBookingEvent(business, 'booking.created', {
-      ...lastBooking,
-      idempotencyKey: `series_${series._id}_${generated}`,
-    })
+    // Одно агрегирующее событие на серию: ключ идемпотентности — по серии и числу
+    // созданных пар, а не по брони (иначе `enqueueBookingEvent` построил бы ключ
+    // от брони и повторно объявил бы её создание).
+    await enqueueBookingEvent(business, 'booking.created', lastBooking, `evt_series_${series._id}_${generated}`)
   }
 
   return {

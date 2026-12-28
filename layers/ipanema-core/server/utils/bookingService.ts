@@ -60,6 +60,8 @@ export interface BookingDraft {
   createdBy?: string | null
   /** Не выдавать подсказку с альтернативными окнами (для серий). */
   withAlternatives?: boolean
+  /** Не ставить событие на эту бронь: серия сама шлёт одно агрегирующее. */
+  skipEvents?: boolean
 }
 
 export interface BookingResult {
@@ -105,7 +107,7 @@ export async function findPromoCode(businessId: string, code: string): Promise<P
   }) as unknown as PromoCode | null
 }
 
-/** Клиент кабинета: одна карточка на телефон в рамках бизнеса. */
+/** Клиент кабинета: одна карточка на телефон и одна на аккаунт в рамках бизнеса. */
 export async function findOrCreateClient(params: {
   businessId: string
   phone: string
@@ -114,16 +116,33 @@ export async function findOrCreateClient(params: {
   createdBy?: string | null
 }): Promise<BusinessClient> {
   const { businessId, phone } = params
+  const accountId = params.accountId ? String(params.accountId) : null
+
   const existing = await db.collection('businessClients').findOne({ businessId, phone }) as unknown as BusinessClient | null
   if (existing) {
     const patch: Record<string, any> = {}
     if (params.name && !existing.name) patch.name = cleanText(params.name, 120)
-    if (params.accountId && !existing.accountId) patch.accountId = String(params.accountId)
+    if (accountId && !existing.accountId) patch.accountId = accountId
     if (Object.keys(patch).length) {
-      await db.collection('businessClients').updateOne({ _id: existing._id }, { $set: patch })
-      Object.assign(existing, patch)
+      try {
+        await db.collection('businessClients').updateOne({ _id: existing._id }, { $set: patch })
+        Object.assign(existing, patch)
+      } catch (error: any) {
+        // Аккаунт уже связан с другой карточкой (уникальный индекс
+        // `business_account`) — связь не навязываем, карточку оставляем как есть.
+        if (error?.code !== 11000) throw error
+      }
     }
     return existing
+  }
+
+  // Один аккаунт — одна карточка в бизнесе. Если вошедший гость бронирует на
+  // другой телефон (например, для знакомого), переиспользуем его карточку: иначе
+  // вставка упала бы на уникальном индексе `{ businessId, accountId }`, и клиент
+  // получил бы 500 вместо брони или 409 «время занято».
+  if (accountId) {
+    const byAccount = await db.collection('businessClients').findOne({ businessId, accountId }) as unknown as BusinessClient | null
+    if (byAccount) return byAccount
   }
 
   const doc: BusinessClient = {
@@ -138,9 +157,20 @@ export async function findOrCreateClient(params: {
   }
   // `accountId` пишем только когда он есть: уникальный индекс
   // `{ businessId, accountId }` не должен считать `null` значением ключа.
-  if (params.accountId) doc.accountId = String(params.accountId)
-  const result = await db.collection('businessClients').insertOne(doc as any)
-  return { ...doc, _id: sid(result.insertedId) as string }
+  if (accountId) doc.accountId = accountId
+  try {
+    const result = await db.collection('businessClients').insertOne(doc as any)
+    return { ...doc, _id: sid(result.insertedId) as string }
+  } catch (error: any) {
+    // Гонка: параллельный запрос успел завести карточку. Возвращаем её.
+    if (error?.code !== 11000) throw error
+    const raced = accountId
+      ? await db.collection('businessClients').findOne({ businessId, accountId }) as unknown as BusinessClient | null
+      : null
+    const fallback = raced || await db.collection('businessClients').findOne({ businessId, phone }) as unknown as BusinessClient | null
+    if (fallback) return fallback
+    throw error
+  }
 }
 
 async function releaseSlots(bookingId: string): Promise<void> {
@@ -188,7 +218,9 @@ export async function createBooking(draft: BookingDraft): Promise<BookingResult>
   const now = nowIso()
 
   if (draft.idempotencyKey) {
-    const existing = await db.collection('bookings').findOne({ idempotencyKey: draft.idempotencyKey }) as unknown as Booking | null
+    // Ключ ищем в рамках бизнеса: иначе повтор чужого ключа вернул бы клиенту
+    // бронь другого арендатора (docs/api.md, «Идемпотентность»).
+    const existing = await db.collection('bookings').findOne({ businessId, idempotencyKey: draft.idempotencyKey }) as unknown as Booking | null
     if (existing) return { booking: existing, replay: true }
   }
 
@@ -260,7 +292,9 @@ export async function createBooking(draft: BookingDraft): Promise<BookingResult>
     await db.collection('promocodes').updateOne({ _id: (promo as any)._id }, { $inc: { usedCount: 1 } })
   }
 
-  await enqueueBookingEvent(business, 'booking.created', booking)
+  if (!draft.skipEvents) {
+    await enqueueBookingEvent(business, 'booking.created', booking)
+  }
   return { booking, replay: false }
 }
 
@@ -350,7 +384,14 @@ export async function moveBooking(params: {
   const claimed = await claimSlots({ businessId, hallId, bookingId, startsAt, endsAt, stepMinutes: step })
   if (!claimed.ok) {
     // Возвращаем прежние слоты, чтобы бронь не «потеряла» своё время.
-    await claimSlots({ businessId, hallId, bookingId, startsAt: booking.startsAt, endsAt: booking.endsAt, stepMinutes: step })
+    const restored = await claimSlots({ businessId, hallId, bookingId, startsAt: booking.startsAt, endsAt: booking.endsAt, stepMinutes: step })
+    if (!restored.ok) {
+      // Редкая гонка: освобождённое окно успели занять, пока мы пробовали новое.
+      // Бронь остаётся на старом времени, поэтому её слоты обязаны вернуться —
+      // иначе зал перестанет считать это время занятым. Пишем в лог: данные нужно
+      // проверить руками.
+      console.error(`ipanema-core: слоты брони ${bookingId} не восстановлены после неудачного переноса (${booking.startsAt}–${booking.endsAt})`)
+    }
     const busy = await hallBusyRanges(businessId, hallId, startsAt, endsAt, { ignoreBookingId: bookingId })
     fail('HALL_BUSY', {
       alternatives: alternativeSlots({
@@ -407,7 +448,9 @@ export async function updateBookingPayment(params: {
 
   const updated = { ...booking, ...patch } as Booking
   await enqueueBookingEvent(business, 'booking.payment_changed', updated)
-  if (paymentStatus === 'paid') {
+  if (paymentStatus === 'paid' && booking.paymentStatus !== 'paid') {
+    // Визит считается один раз: повторное «оплачено» по той же брони не должно
+    // наращивать счётчик (иначе он расходится с числом броней в списке клиентов).
     await db.collection('businessClients').updateOne(
       { businessId: sid(business._id), phone: booking.clientPhone },
       { $set: { lastVisitAt: booking.startsAt }, $inc: { visitsCount: 1 } },

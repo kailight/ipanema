@@ -53,11 +53,15 @@ export async function activeSubscriptionsFor(businessId: string, type: WebhookEv
 /**
  * Создаёт по одной задаче доставки на каждую подходящую подписку. Возвращает
  * число созданных задач (0, если подписок нет).
+ *
+ * `keyPrefix` позволяет заменить основу ключа идемпотентности: серия броней шлёт
+ * одно агрегирующее событие вместо потока событий по каждой брони.
  */
 export async function enqueueBookingEvent(
   business: Business,
   type: WebhookEventType,
   booking: Booking,
+  keyPrefix?: string,
 ): Promise<number> {
   const businessId = sid(business._id) as string
   const bookingId = sid(booking._id) as string
@@ -66,7 +70,9 @@ export async function enqueueBookingEvent(
 
   let created = 0
   for (const subscription of subscriptions) {
-    const key = `evt_${bookingId}_${type}_${sid(subscription._id)}`
+    const key = keyPrefix
+      ? `${keyPrefix}_${sid(subscription._id)}`
+      : `evt_${bookingId}_${type}_${sid(subscription._id)}`
     try {
       await db.collection('outboundEvents').insertOne({
         businessId,
