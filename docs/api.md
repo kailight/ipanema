@@ -141,9 +141,9 @@ amoCRM.
 ```
 GET  /api/amo/state     → настройки имитации, подписка, журналы (принятые вебхуки,
                           исходящие доставки, обратные вызовы)
-POST /api/amo/send      → имитация зовёт наш API: POST /api/hooks/inbound с токеном
+POST /api/amo/send      → имитация зовёт API платформы: POST /api/hooks/inbound с токеном
 POST /api/amo/reset     → очистка журнала принятых вебхуков
-POST /api/amo/webhook   → приёмник наших вебхуков (без сессии, только подпись)
+POST /api/amo/webhook   → приёмник вебхуков платформы (без сессии, только подпись)
 ```
 
 - `POST /api/amo/webhook` проверяет `x-ipn-signature` (`sha256=HMAC-SHA256(тело, секрет
