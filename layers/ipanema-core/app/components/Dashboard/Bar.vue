@@ -11,7 +11,7 @@ const roleLabel = computed(() => (role.value === 'owner' ? 'владелец' : 
 </script>
 
 <template lang="pug">
-.bar
+.bar.theme-scope
   .l
     .identity
       strong.name {{ business?.name || 'Кабинет' }}
@@ -24,7 +24,13 @@ const roleLabel = computed(() => (role.value === 'owner' ? 'владелец' : 
 </template>
 
 <style lang="stylus" scoped>
+// Плашка — часть навигации кабинета: остаётся тёмной даже под светлой рабочей
+// областью, поэтому держит собственную тёмную схему. Класс `.theme-scope`
+// обязателен — производные переменные (в том числе ink `--color-text`)
+// объявлены на нём, а var() подставляется там, где объявлен, и без класса
+// текст унаследовал бы тёмный ink светлой схемы кабинета.
 .bar
+  color-scheme dark
   position fixed
   top 0
   left 6rem

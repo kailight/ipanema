@@ -179,6 +179,9 @@ body,
   --dialog-border: var(--color-hl-soft);
   --dialog-divider: var(--color-main-border);
   --dialog-overlay: rgba(0, 0, 0, 0.25);
+  /* Corner radius of the modal surface. Derived from the base text size like
+     every other radius, so a theme that scales text scales the dialog too. */
+  --dialog-radius: calc(var(--font-size-base) * 0.6);
 
   --background-color-main: var(--color-surface);
   --background-color-ternary: var(--color-main);

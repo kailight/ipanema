@@ -134,7 +134,7 @@ Teleport(to="#layout")
     width auto
     min-height 20vh
     height auto
-    border-radius 0
+    border-radius var(--dialog-radius)
     border 0.3rem solid var(--dialog-border)
     overflow hidden
     display flex
