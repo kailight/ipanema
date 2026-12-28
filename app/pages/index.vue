@@ -6,5 +6,5 @@ const { config } = useApp()
 Page
   Card
     CardTitle Ipanema
-    p Scaffold is running. The site config is loaded from eve-core (APP_ID=IPN).
+    p Каркас запущен. Конфигурация сайта приходит из eve-core (APP_ID=IPN).
 </template>
