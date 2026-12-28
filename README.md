@@ -59,7 +59,7 @@
 
 ```bash
 pnpm install       # зависимости (Node.js LTS, pnpm)
-pnpm seed          # демо-данные: бизнес «example», 30 залов, тарифы, брони, входы
+pnpm seed          # демо-данные: бизнес «example», 10 залов, тарифы, брони, входы
 pnpm dev           # http://localhost:3021
 ```
 

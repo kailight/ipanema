@@ -49,9 +49,12 @@ export default defineIpnHandler(async (event) => {
     })
 
     result.push({
-      id: hallId,
+      hallId,
       name: hall.name,
       color: hall.color || null,
+      capacity: hall.capacity ?? null,
+      areaM2: hall.areaM2 ?? null,
+      workingHours: hall.workingHours || [],
       slotStepMinutes: hall.slotStepMinutes ?? business.bookingSettings?.slotStepMinutes ?? 30,
       windows,
     })

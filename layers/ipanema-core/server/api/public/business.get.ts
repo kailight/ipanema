@@ -5,7 +5,8 @@ import { sid } from '../../utils/ids'
 
 /**
  * Публичная карточка бизнеса для страницы онлайн-брони (ТЗ 3.4).
- * Отдаются только залы, открытые для онлайн-брони.
+ * Отдаются все активные залы: их показывает схема здания. Признак
+ * `onlineBooking` говорит, можно ли выбрать зал для онлайн-брони.
  */
 export default defineIpnHandler(async (event) => {
   const business = await requirePublicBusiness(event)
@@ -13,7 +14,7 @@ export default defineIpnHandler(async (event) => {
 
   const [halls, locations] = await Promise.all([
     db.collection('halls')
-      .find({ businessId, status: 'active', onlineBooking: true })
+      .find({ businessId, status: 'active' })
       .sort({ name: 1 })
       .toArray(),
     db.collection('locations').find({ businessId }).sort({ name: 1 }).toArray(),

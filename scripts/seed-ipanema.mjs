@@ -2,7 +2,7 @@
  * Демо-данные Ipanema.
  *
  * Создаёт: развёртывание (`sources`) и платформенный конфиг (`configs`),
- * демо-бизнес с адресом `example`, две площадки, 30 залов, тарифную сетку,
+ * демо-бизнес с адресом `example`, две площадки, 10 залов, тарифную сетку,
  * промокоды, базу клиентов, брони на две недели назад и вперёд (со слотами —
  * именно они физически не дают броням пересекаться), подписку на события,
  * токен API и немного записей журнала интеграций.
@@ -53,12 +53,17 @@ const CLIENT_NAMES = [
   'Наталья Гордеева', 'Роман Шилов', 'Вера Астахова', 'Максим Кузьмин',
 ]
 
-const HALL_NAMES = [
-  'Большой зал', 'Зеркальный', 'Бальный', 'Латинский', 'Стандарт', 'Камерный',
-  'Стеклянный', 'Малый зал', 'Танго', 'Самба', 'Румба', 'Ча-ча-ча', 'Пасадобль',
-  'Венский', 'Модерн', 'Джаз', 'Хип-хоп', 'Контемпорари', 'Балетный', 'Тренировочный',
-  'Сцена', 'Антресоль', 'Летний', 'Зимний', 'Восточный', 'Испанский', 'Прованс',
-  'Лофт', 'Студия A', 'Студия B',
+const HALLS = [
+  { name: 'Большой зал', areaM2: 120 },
+  { name: 'Бальный', areaM2: 110 },
+  { name: 'Стандарт', areaM2: 95 },
+  { name: 'Латинский', areaM2: 85 },
+  { name: 'Самба', areaM2: 80 },
+  { name: 'Зеркальный', areaM2: 70 },
+  { name: 'Танго', areaM2: 65 },
+  { name: 'Стеклянный', areaM2: 55 },
+  { name: 'Камерный', areaM2: 45 },
+  { name: 'Малый зал', areaM2: 35 },
 ]
 
 const COLORS = ['#ff783c', '#e0562f', '#c2410c', '#ff9d6e', '#8b5cf6', '#0ea5e9', '#10b981', '#f59e0b']
@@ -163,7 +168,7 @@ async function main() {
     for (const collection of [
       'locations', 'halls', 'tariffs', 'bookings', 'bookingSlots', 'bookingSeries',
       'businessClients', 'promocodes', 'apiTokens', 'webhookSubscriptions',
-      'outboundEvents', 'inboundEvents', 'eventLog',
+      'outboundEvents', 'inboundEvents', 'eventLog', 'mockSystems', 'mockDeliveries',
     ]) {
       await db.collection(collection).deleteMany({ businessId: { $in: staleIds } })
     }
@@ -206,7 +211,7 @@ async function main() {
   // --- бизнес (тенант) ---
   const business = {
     slug: 'example',
-    name: 'Студия танцев «Ипанема»',
+    name: 'Example dance studio',
     status: 'active',
     ownerAccountId: ownerId,
     staffAccountIds: [staffId],
@@ -235,13 +240,15 @@ async function main() {
   ]
   const locationIds = (await db.collection('locations').insertMany(locationDocs)).insertedIds
 
-  // --- 30 залов ---
-  const hallDocs = HALL_NAMES.map((name, index) => ({
+  // --- 10 залов: площадь задаёт вместимость (~3 м² на человека) ---
+  const capacityFor = (areaM2) => Math.round(areaM2 / 3)
+  const hallDocs = HALLS.map((hall, index) => ({
     businessId,
-    locationId: String(locationIds[index < 18 ? 0 : 1]),
-    name,
-    capacity: 10 + (index % 6) * 5,
-    description: `${name}: ${TEMPLATES[index % TEMPLATES.length].name.toLowerCase()}, зеркальная стена, звук.`,
+    locationId: String(locationIds[index % 2]),
+    name: hall.name,
+    capacity: capacityFor(hall.areaM2),
+    areaM2: hall.areaM2,
+    description: `${hall.name}: ${TEMPLATES[index % TEMPLATES.length].name.toLowerCase()}, зеркальная стена, звук.`,
     color: COLORS[index % COLORS.length],
     status: 'active',
     workingHours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
@@ -250,7 +257,7 @@ async function main() {
       to: '23:00',
     })),
     slotStepMinutes: index % 3 === 0 ? 60 : 30,
-    onlineBooking: index % 11 !== 10,
+    onlineBooking: index % 7 !== 6,
     createdAt: now,
     updatedAt: now,
   }))
@@ -462,10 +469,13 @@ async function main() {
   }
 
   // --- подписка на события и токен API ---
+  // События доставляются на страницу-имитацию amoCRM внутри этого же приложения
+  // (`/amo-emu`): она принимает вебхуки, проверяет подпись и показывает журнал.
   const webhookSecret = `whsec_${randomBytes(16).toString('hex')}`
+  const amoReceiveUrl = process.env.AMO_RECEIVE_URL || 'http://localhost:3021/api/amo/webhook'
   const subscriptionId = String((await db.collection('webhookSubscriptions').insertOne({
     businessId,
-    url: 'http://127.0.0.1:4010/amo/webhook',
+    url: amoReceiveUrl,
     events: ['booking.created', 'booking.updated', 'booking.cancelled', 'booking.payment_changed'],
     secret: webhookSecret,
     status: 'active',
@@ -485,6 +495,20 @@ async function main() {
     status: 'active',
     createdAt: now,
     createdBy: ownerId,
+  })
+
+  // Настройки имитации внешней системы: страница `/amo-emu` берёт отсюда адрес,
+  // токен и секрет. В реальной amoCRM эти значения лежали бы на её стороне.
+  await db.collection('mockSystems').insertOne({
+    businessId,
+    kind: 'amocrm',
+    name: 'amoCRM (имитация)',
+    baseUrl: process.env.AMO_BASE_URL || 'http://localhost:3021',
+    receiveUrl: amoReceiveUrl,
+    token: apiToken,
+    secret: webhookSecret,
+    subscriptionId,
+    createdAt: now,
   })
 
   // --- журнал интеграций: доставленное, повторное и принятое событие ---
@@ -548,6 +572,23 @@ async function main() {
     processedAt: now,
   })
 
+  // Одно уже принятое вебхук-событие — чтобы журнал имитации не был пустым.
+  await db.collection('mockDeliveries').insertOne({
+    businessId,
+    eventId: eventKey,
+    type: 'booking.created',
+    bookingId: String(sample._id),
+    valid: true,
+    receivedAt: now,
+    body: JSON.stringify({
+      id: eventKey,
+      type: 'booking.created',
+      at: now,
+      business: { id: businessId, slug: 'example', name: business.name, timezone: TZ },
+      booking: { id: String(sample._id), startsAt: sample.startsAt, endsAt: sample.endsAt, status: sample.status },
+    }),
+  })
+
   await db.collection('eventLog').insertMany([
     { businessId, direction: 'out', type: 'booking.created', status: 'delivered', bookingId: String(sample._id), message: 'HTTP 200', at: now },
     { businessId, direction: 'out', type: 'booking.payment_changed', status: 'failed', bookingId: String(sample._id), message: 'timeout', at: now },
@@ -570,6 +611,7 @@ async function main() {
   console.log('  клиент         +79990000009')
   console.log('')
   console.log('Витрина:   http://example.localhost:3021/  или  /api/public/business?business=example')
+  console.log('Имитация amoCRM: http://example.localhost:3021/amo-emu')
   console.log(`Токен API: ${apiToken}`)
   console.log(`Секрет вебхука: ${webhookSecret}`)
   console.log('')

@@ -1,4 +1,5 @@
 import type { Booking, Hall } from '#types'
+import { ObjectId } from 'mongodb'
 import { requireAccountBusiness } from '../../utils/businessContext'
 import { bookingListItem } from '../../utils/dto'
 import { db } from '../../../../eve-core/server/utils/mongo/!connect'
@@ -26,10 +27,10 @@ export default defineIpnHandler(async (event) => {
     : dayjs(from).add(7, 'day').toISOString()
 
   const hallFilter: Record<string, any> = { businessId, status: { $ne: 'removed' } }
-  if (query.hallId) hallFilter._id = { $in: [String(query.hallId)] }
+  if (query.hallId) hallFilter._id = toObjectId(query.hallId)
 
   const halls = await db.collection('halls')
-    .find({ businessId, status: { $ne: 'removed' } })
+    .find(hallFilter)
     .sort({ name: 1 })
     .toArray() as unknown as Hall[]
 
@@ -63,3 +64,7 @@ export default defineIpnHandler(async (event) => {
     bookings: bookings.map(booking => bookingListItem(booking, hallNames.get(sid(booking.hallId) as string))),
   }
 })
+
+function toObjectId(value: any) {
+  return new ObjectId(String(value))
+}

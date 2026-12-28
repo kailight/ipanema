@@ -47,6 +47,9 @@ export default defineIpnHandler(async (event) => {
     capacity: params?.capacity === '' || params?.capacity === undefined || params?.capacity === null
       ? null
       : Math.max(0, Number(params.capacity) || 0),
+    areaM2: params?.areaM2 === '' || params?.areaM2 === undefined || params?.areaM2 === null
+      ? null
+      : Math.max(0, Number(params.areaM2) || 0),
     description: cleanText(params?.description, 400),
     color: cleanText(params?.color, 32) || '#ff783c',
     status: params?.status === 'archived' ? 'archived' : 'active',

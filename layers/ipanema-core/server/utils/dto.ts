@@ -65,6 +65,7 @@ export function hallSummary(hall: any) {
     locationId: sid(hall.locationId),
     name: hall.name,
     capacity: hall.capacity ?? null,
+    areaM2: hall.areaM2 ?? null,
     description: hall.description || '',
     color: hall.color || null,
     status: hall.status,

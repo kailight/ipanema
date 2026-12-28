@@ -7,7 +7,10 @@ export default interface Hall {
   businessId: ID
   locationId?: ID | null
   name: string
+  /** Вместимость — сколько человек комфортно помещается. */
   capacity?: number
+  /** Площадь зала в квадратных метрах. */
+  areaM2?: number
   description?: string
   /** Цвет для календаря (HSL или hex), чтобы залы различались визуально. */
   color?: string

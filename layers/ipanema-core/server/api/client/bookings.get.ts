@@ -1,4 +1,5 @@
 import type { Booking, Business } from '#types'
+import { ObjectId } from 'mongodb'
 import { bookingListItem } from '../../utils/dto'
 import { db } from '../../../../eve-core/server/utils/mongo/!connect'
 import { sid } from '../../utils/ids'
@@ -18,7 +19,12 @@ export default defineIpnHandler(async (event) => {
     .toArray()
 
   const clientIds = clientCards.map(card => sid(card._id)).filter(Boolean) as string[]
-  const businessIds = [...new Set(clientCards.map(card => String(card.businessId)))]
+  const businessIds = [...new Set(clientCards.map(card => String(card.businessId)).filter(Boolean))]
+  // `businesses._id` — ObjectId, а `businessId` в карточках клиента хранится
+  // строкой, поэтому для выборки бизнесов приводим ключи к ObjectId.
+  const businessObjectIds = businessIds
+    .filter(id => ObjectId.isValid(id))
+    .map(id => new ObjectId(id))
 
   const or: Record<string, any>[] = []
   if (clientIds.length) or.push({ clientId: { $in: clientIds } })
@@ -31,8 +37,8 @@ export default defineIpnHandler(async (event) => {
     .limit(200)
     .toArray() as unknown as Booking[]
 
-  const businesses = businessIds.length
-    ? await db.collection('businesses').find({ _id: { $in: businessIds } }).toArray() as unknown as Business[]
+  const businesses = businessObjectIds.length
+    ? await db.collection('businesses').find({ _id: { $in: businessObjectIds } }).toArray() as unknown as Business[]
     : []
   const byId = new Map(businesses.map(business => [sid(business._id) as string, business]))
 

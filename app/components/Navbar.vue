@@ -1,8 +1,14 @@
 <script lang="ts" setup>
-// Публичный навбар. Взят из проекта nvibes (логотип, пульт темы в кружке справа)
-// и упрощён под Ipanema: без языков, валют и «технических деталей».
+// Публичный навбар. Взят из проекта nvibes (логотип, пульт темы в кружке справа).
+//
+// Две роли:
+// - основная площадка (лендинг SaaS) — бренд Ipanema, ссылки на разделы и
+//   кнопка «Начать бесплатно»;
+// - поддомен бизнеса (`example.localhost`, fallback `/b/<slug>`) — бренд
+//   бизнеса, без ссылок лендинга и без кнопки регистрации. Пульт темы остаётся.
 const route = useRoute()
 const breakpoint = useBreakpoint()
+const { businessView, business } = usePublicBusinessCard()
 
 const { scheme } = useSiteTheme()
 // Иконка показывает схему, на которую переключишься: солнце на тёмной, луна на светлой.
@@ -27,6 +33,15 @@ const links = [
   { href: '/#start', label: 'Подключение' },
 ]
 
+// Публичная часть бизнеса: поддомен или запасной путь `/b/<slug>`.
+const brand = computed(() => (
+  businessView.value ? (business.value?.name || 'Бронирование залов') : 'Ipanema'
+))
+const tagline = computed(() => (
+  businessView.value ? 'бронирование залов онлайн' : 'система аренды залов'
+))
+const showLanding = computed(() => !businessView.value)
+
 const goHome = (event: MouseEvent) => {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
   if (route.path !== '/') return
@@ -40,9 +55,9 @@ const goHome = (event: MouseEvent) => {
   nav
     NuxtLink(to="/" @click="goHome").logo-wrapper
       .site-title
-        span.line1 Ipanema
-        span.line2 система аренды залов
-    .links-area
+        span.line1 {{ brand }}
+        span.line2 {{ tagline }}
+    .links-area(v-if="showLanding")
       NuxtLink(v-for="link in links" :key="link.href" :to="link.href").nav-link {{ link.label }}
     .stuff-area
       .theme-area(ref="themeArea" @keydown.esc="closeThemeMenu")
@@ -57,15 +72,16 @@ const goHome = (event: MouseEvent) => {
         )
           Icon(:name="themeIcon")
         ThemeMenu(v-if="themeMenu")
-      Button.cta(type="primary" @click="navigateTo('/#how')") Начать бесплатно
+      Button.cta(v-if="showLanding" type="primary" @click="navigateTo('/#how')") Начать бесплатно
       button.burger(
+        v-if="showLanding"
         type="button"
         :aria-expanded="menuOpen"
         aria-label="Меню"
         @click.stop="menuOpen = !menuOpen"
       )
         Icon(:name="menuOpen ? 'mdi:close' : 'mdi:menu'")
-  .mobile-menu(v-if="menuOpen")
+  .mobile-menu(v-if="showLanding && menuOpen")
     NuxtLink(v-for="link in links" :key="link.href" :to="link.href" @click="menuOpen = false").mobile-link {{ link.label }}
 </template>
 

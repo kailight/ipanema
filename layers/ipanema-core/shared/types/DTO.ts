@@ -42,6 +42,7 @@ export interface HallAvailability {
   name: string
   color?: string
   capacity?: number
+  areaM2?: number
   workingHours: WorkingHours[]
   slotStepMinutes: number
   windows: AvailabilityWindow[]

@@ -47,7 +47,19 @@ export async function resolveBusinessBySlug(slug: string): Promise<Business | nu
 }
 
 export async function resolveBusiness(event: any): Promise<Business | null> {
-  const slug = businessSlugFromEvent(event)
+  let slug = businessSlugFromEvent(event)
+
+  // Страница `/b/<slug>` живёт на основном домене, где Host адреса бизнеса не
+  // содержит. GET-запросы несут его в query, а POST-запросы формы брони — в
+  // теле. Тело h3 кэширует, поэтому повторное чтение в обработчике безопасно.
+  const method = String(event?.method || 'GET').toUpperCase()
+  if (!slug && method !== 'GET' && method !== 'HEAD') {
+    const body = await readBody(event).catch(() => null)
+    if (body && typeof body.business === 'string' && body.business) {
+      slug = normalizeSlug(body.business)
+    }
+  }
+
   if (!slug) return null
   return resolveBusinessBySlug(slug)
 }

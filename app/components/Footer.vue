@@ -1,30 +1,46 @@
 <script lang="ts" setup>
 // Подвал публичной страницы. Взят из nvibes (левая колонка с копирайтом, правая
 // с контактами) и переведён на русский.
+//
+// На поддомене тенанта подвал показывает сам бизнес и его контакты: ссылки на
+// разделы лендинга и контакты Ipanema там неуместны.
 const breakpoint = useBreakpoint()
+const { businessView, business } = usePublicBusinessCard()
 const year = new Date().getFullYear()
+
+const brand = computed(() => (businessView.value ? (business.value?.name || '') : 'Ipanema'))
+const note = computed(() => (businessView.value
+  ? (business.value?.contacts?.address || 'Онлайн-бронирование залов')
+  : 'Система онлайн-аренды залов: расписание, тарифы и брони в одном окне.'))
+const email = computed(() => (
+  businessView.value ? (business.value?.contacts?.email || '') : 'hello@ipanema.app'
+))
+const phone = computed(() => (
+  businessView.value ? (business.value?.contacts?.phone || '') : '+7 000 000-00-00'
+))
+const phoneHref = computed(() => `tel:${phone.value.replace(/[^+\d]/g, '')}`)
 </script>
 
 <template lang="pug">
 footer.inview(:class="breakpoint")
   .left
     .brand-area
-      .brand Ipanema
-      .brand-note Система онлайн-аренды залов: расписание, тарифы и брони в одном окне.
-    .copy-area &copy; Ipanema {{ year }}
+      .brand {{ brand }}
+      .brand-note {{ note }}
+    .copy-area &copy; {{ brand }} {{ year }}
   .right
     .contacts-area
-      a(href="mailto:hello@ipanema.app" target="_blank")
+      a(v-if="email" :href="`mailto:${email}`" target="_blank")
         Icon(name="mdi:envelope")
-        | hello@ipanema.app
-      a(href="tel:+70000000000" target="_blank")
+        | {{ email }}
+      a(v-if="phone" :href="phoneHref" target="_blank")
         Icon(name="mdi:phone")
-        | +7 000 000-00-00
-      .links
+        | {{ phone }}
+      .links(v-if="!businessView")
         NuxtLink(to="/#features") Возможности
         NuxtLink(to="/#how") Как это работает
         NuxtLink(to="/#start") Подключение
-      .copy-area-mobile &copy; Ipanema {{ year }}
+      .copy-area-mobile &copy; {{ brand }} {{ year }}
 </template>
 
 <style lang="stylus" scoped>
