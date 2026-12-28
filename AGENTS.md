@@ -65,8 +65,16 @@
 - nginx в контейнере поднимает `client_header_buffer_size` и `large_client_header_buffers`:
   крупная cookie persisted-стора иначе отдаёт `400 Request Header Or Cookie Too Large` ещё
   до приложения. Там же включён `underscores_in_headers`, иначе теряется `x-ipn-business`.
+- Nuxt **не прокидывает именованные слоты страницы в раскладку**. Чтобы раскладка `auth`
+  получила слот `side`, страница входа объявляет `layout: false` и сама оборачивается в
+  `<NuxtLayout name="auth">`; при `layout: 'auth'` слот молча теряется — панели нет
+  даже в отданном HTML.
 - Контейнер держит `.nuxt` в отдельном томе `ipanema-nuxt`; общий bind-mount репозитория
   иначе заставлял бы контейнер и нативный `pnpm dev` ломать сборку друг другу.
+- В контейнере `-Mode dev` первая отрисовка маршрута занимает минуты: сборка идёт по
+  опросу bind-mount с Windows. Для показа берите `-Mode prod` или нативный `pnpm dev`; у
+  `-Mode prod` помните про `Secure` у cookie сессии — по `http://localhost` вход не
+  сохранится (подробности — в `docs/deployment.md`).
 - `pnpm seed` перезаписывает демо-данные — не запускать на данных, которые нужно сохранить.
 
 ## Демо-данные
