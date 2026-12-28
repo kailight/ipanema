@@ -9,9 +9,11 @@ import { nowIso } from './ids'
  * Код живёт в `otpCodes` до `expiresAt` (TTL-индекс удаляет строку сам). В базе
  * лежит только хеш: даже с доступом на чтение коллекции код не восстановить.
  *
- * Внешнего SMS-провайдера нет, поэтому сервер печатает код в лог, а фиксированный
- * `OTP_FIXED_CODE` (по умолчанию `0000`) принимается всегда — с ним работают тесты
- * и демо-логины. В продакшене фиксированный код выключается пустой переменной.
+ * Внешнего SMS-провайдера нет, поэтому сервер печатает код в лог. Демо-режим
+ * включается переменной `OTP_FIXED_CODE` (в `.env`/`.env.dev` это `0000`): тогда
+ * фиксированный код принимается всегда, а запрос кода отдаёт его в ответе для
+ * подсказки в интерфейсе. Без переменной (боевое развёртывание) код случайный и
+ * наружу не отдаётся.
  */
 
 export type OtpPurpose = 'client' | 'staff'
@@ -22,7 +24,8 @@ const MAX_REQUESTS_PER_WINDOW = 5
 const REQUEST_WINDOW_MINUTES = 15
 const MAX_VERIFY_ATTEMPTS = 5
 
-export const FIXED_OTP_CODE = String(process.env.OTP_FIXED_CODE ?? '0000')
+/** Демо-код входа. Пусто — режим выключен и используются случайные коды. */
+export const FIXED_OTP_CODE = String(process.env.OTP_FIXED_CODE ?? '')
 
 function hashCode(phone: string, purpose: string, code: string): string {
   return createHash('sha256').update(`${phone}:${purpose}:${code}:ipanema`).digest('hex')

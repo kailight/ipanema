@@ -23,6 +23,10 @@ export default defineIpnHandler(async (event) => {
 
   await issueOtpCode(phone, purpose)
 
-  // В демо-режиме фиксированный код известен, поэтому его можно показать в UI.
-  return { ok: true, phone, purpose, devCode: FIXED_OTP_CODE || null }
+  // Демо-код показываем в ответе только вне прода: в боевом развёртывании это
+  // подсказывало бы код входа (см. `OTP_FIXED_CODE` в docs/deployment.md).
+  const isProd = String(useRuntimeConfig().public.env.MODE) === 'prod'
+  const devCode = FIXED_OTP_CODE && !isProd ? FIXED_OTP_CODE : null
+
+  return { ok: true, phone, purpose, devCode }
 })

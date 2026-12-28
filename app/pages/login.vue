@@ -3,8 +3,10 @@
 // 0000, и сервер возвращает его в ответе, чтобы подсказать на экране.
 //
 // Справа от формы — подсказка с демо-телефонами (по одному пользователю в строке):
-// по клику телефон подставляется в поле. Список клиентов — самые активные, по числу
-// броней в сиде (`scripts/seed-ipanema.mjs`); кодовый шаг у всех один и тот же.
+// по клику телефон подставляется в поле. Список не захардкожен: сотрудники студии и
+// клиенты с наибольшим числом броней берутся из базы (`/api/public/demo-logins`),
+// поэтому после пересева подсказка остаётся верной. Ручка отвечает данными только
+// при включённом демо-коде и вне прода — в боевом развёртывании подсказки нет.
 // Раскладку подключаем вручную через <NuxtLayout name="auth">: страница должна
 // передать ей именованный слот `side`, а Nuxt не прокидывает именованные слоты
 // страницы в раскладку — при `layout: 'auth'` подсказка молча не рендерилась.
@@ -12,7 +14,7 @@ definePageMeta({ layout: false })
 
 const route = useRoute()
 const { requestCode, verify } = useAuth()
-const { post } = useApi()
+const { get } = useApi()
 const { error: toastError } = useToaster()
 
 const phone = ref(String(route.query.phone || ''))
@@ -26,19 +28,18 @@ const devCode = ref<string | null>(null)
 const purpose = computed(() => (asStaff.value ? 'staff' : 'client'))
 
 /**
- * Демо-доступы из сида. Первые две строки — сотрудники студии, дальше — клиенты,
- * у которых больше всего броней (телефоны — как в базе). Каждый пользователь
- * показывается отдельной строкой.
+ * Демо-доступы: сотрудники студии, затем клиенты с наибольшим числом броней.
+ * Телефоны приходят из базы — подсказка не расходится с данными после пересева.
  */
-const demoLogins = [
-  { label: 'владелец', phone: '+79990000001', name: 'Ольга Владелец', staff: true },
-  { label: 'сотрудник', phone: '+79990000002', name: 'Иван Администратор', staff: true },
-  { label: 'клиент#1', phone: '+79995000002', name: 'Мария Левина', staff: false },
-  { label: 'клиент#2', phone: '+79995000003', name: 'Дмитрий Орлов', staff: false },
-  { label: 'клиент#3', phone: '+79995000004', name: 'Ольга Ким', staff: false },
-  { label: 'клиент#4', phone: '+79995000005', name: 'Сергей Гущин', staff: false },
-  { label: 'клиент#5', phone: '+79995000012', name: 'Вера Астахова', staff: false },
-]
+interface DemoLogin { label: string, phone: string, name: string, staff: boolean }
+const demoLogins = ref<DemoLogin[]>([])
+
+try {
+  const demo = await get<any>('public/demo-logins')
+  demoLogins.value = [...(demo?.staff || []), ...(demo?.clients || [])] as DemoLogin[]
+} catch {
+  demoLogins.value = []
+}
 
 /** +79995000002 → «+7 999 500-00-02». */
 const prettyPhone = (raw: string) => {
@@ -97,7 +98,7 @@ const submitCode = async () => {
 <template lang="pug">
 NuxtLayout(name="auth")
   template(#side)
-    .side-card
+    .side-card(v-if="demoLogins.length")
       h2.side-title Демо-доступ
       p.side-lead Код подтверждения всегда <b>0000</b>. Нажмите на строку — телефон подставится в форму.
       ul.side-list
